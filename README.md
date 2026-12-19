@@ -24,6 +24,17 @@ Library functions for derived modes: `haz-insert-projection`,
 from Hazel's headless CLI), `haz-open-nearby-log`.
 
 
+## Hole glyph
+
+Hazel prints an unfilled hole as `¿`. By default haz.el *displays* each hole
+marker as 🍔: I can haz cheeseburger?, and a hamburger menu of things that could
+go there. The buffer text stays `¿`, so hole positions and what Hazel reads back
+are unchanged. For Hazel's own marker:
+
+    (setq haz-hole-glyph "¿")
+
+or `M-x customize-option RET haz-hole-glyph`. Any other string works too.
+
 ## Planned
 
 Features expected of an ML-family mode such as tuareg or reason-mode, adapted

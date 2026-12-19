@@ -101,6 +101,32 @@
           (kill-buffer buffer)))
       (delete-directory directory t))))
 
+;;;; Hole glyph
+
+(ert-deftest haz-hole-glyph-changes-display-not-text ()
+  (with-temp-buffer
+    (haz-mode)
+    (let ((inhibit-read-only t))
+      (haz-insert-projection '(:program "let x = \"¿\" in ¿")))
+    (font-lock-ensure)
+    (let* ((holes (haz--hole-positions)) (hole (car holes)))
+      (should (= (length holes) 1))
+      (should (equal (get-text-property hole 'display) "🍔"))
+      (should (eq (get-text-property hole 'face) 'haz-hole-face))
+      (should (equal (buffer-substring-no-properties hole (1+ hole)) "¿"))
+      ;; A ¿ inside a string literal is not a hole and keeps its glyph.
+      (let ((in-string (+ 2 (string-match "\"¿" (buffer-string)))))
+        (should (equal (buffer-substring-no-properties in-string (1+ in-string)) "¿"))
+        (should-not (get-text-property in-string 'display)))
+      ;; Vegan option: no display substitution, and switching back
+      ;; removes the earlier one.
+      (setq-local haz-hole-glyph "¿")
+      (font-lock-flush) (font-lock-ensure)
+      (should-not (get-text-property hole 'display))
+      (should (eq (get-text-property hole 'face) 'haz-hole-face))
+      (should (equal (plist-get haz--observation :program)
+                     "let x = \"¿\" in ¿")))))
+
 ;;;; Reazon
 
 (require 'haz-reazon)

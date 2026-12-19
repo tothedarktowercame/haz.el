@@ -41,6 +41,17 @@
   '((t :inherit warning :weight bold :underline t))
   "Face for explicit hole markers in Hazel's printed program.")
 
+(defcustom haz-hole-glyph "🍔"
+  "String displayed in place of each hole marker `¿'.
+The default is a cheeseburger (\"I can haz cheeseburger?\"; also a
+hamburger menu).  Choose `¿' to show the marker as Hazel prints it.
+Only the display changes: the buffer text, what Hazel reads back and
+hole positions stay `¿'."
+  :type '(choice (const :tag "Cheeseburger" "🍔")
+                 (const :tag "Hazel's own marker, no substitution" "¿")
+                 (string :tag "Other string"))
+  :group 'haz)
+
 (defvar-local haz--observation nil
   "The accepted Hazel observation (a plist) shown in this buffer, if any.")
 (defvar-local haz--projection-start nil)
@@ -110,7 +121,13 @@ Lines that are not JSON objects (CLI startup diagnostics) are skipped."
      (1 font-lock-string-face nil t)
      (2 font-lock-keyword-face nil t)
      (3 font-lock-constant-face nil t)
-     (4 'haz-hole-face nil t))))
+     (4 (haz--hole-face-spec) nil t))))
+
+(defun haz--hole-face-spec ()
+  "Face spec for a hole marker, with `haz-hole-glyph' as its display."
+  (if (equal haz-hole-glyph "¿")
+      'haz-hole-face
+    `(face haz-hole-face display ,haz-hole-glyph)))
 
 ;;;; Mode
 
@@ -132,7 +149,9 @@ Hazel; typing directly into the view never edits the program.
 
 \\{haz-mode-map}"
   :group 'haz
-  (setq-local font-lock-defaults '(haz--font-lock t)))
+  (setq-local font-lock-defaults '(haz--font-lock t))
+  (setq-local font-lock-extra-managed-props
+              (cons 'display font-lock-extra-managed-props)))
 
 ;;;###autoload
 (add-to-list 'auto-mode-alist '("\\.hz\\'" . haz-mode))
