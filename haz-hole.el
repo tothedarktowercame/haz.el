@@ -28,6 +28,8 @@
 (defvar haz-status--row)
 (defvar haz-status--process)
 (defvar haz-status-after-render-hook)
+(defvar haz-status--accepted-ops)
+(declare-function haz-status--file-changed-p "haz-status" ())
 (defvar haz--observation)
 (defvar haz-reazon-questions)
 (defvar magit-root-section)
@@ -104,10 +106,18 @@ next render lands; no accept-process-output loop, so Emacs never blocks."
         (fset hook-fn (lambda ()
                         (remove-hook 'haz-status-after-render-hook hook-fn t)
                         (funcall fn)))
-        (if haz-status--row
-            (funcall hook-fn)
+        (cond
+         ;; Accepted fills live only in the status buffer, so this file's
+         ;; hole positions no longer describe Hazel's program.
+         (haz-status--accepted-ops
+          (message "%d accepted fill(s) are in the status buffer; \
+fill from there, or k to discard them"
+                   (length haz-status--accepted-ops)))
+         ((and haz-status--row (not (haz-status--file-changed-p)))
+          (funcall hook-fn))
+         (t
           (add-hook 'haz-status-after-render-hook hook-fn nil t)
-          (haz-status-refresh))))
+          (haz-status-refresh)))))
     (pop-to-buffer buffer)))
 
 (defun haz-hole--find-in-observation (hole row)

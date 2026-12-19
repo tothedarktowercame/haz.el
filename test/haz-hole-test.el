@@ -91,7 +91,9 @@
                (with-current-buffer (get-buffer-create
                                      (haz-status--buffer-name file))
                  (haz-status-mode)
-                 (setq haz-status--file file)
+                 (setq haz-status--file file
+                       ;; The canned observation is of this file as it is now.
+                       haz-status--file-hash (haz-status--file-sha1 file))
                  (let ((inhibit-read-only t))
                    (haz-status--render
                     (with-temp-buffer
@@ -157,6 +159,42 @@
       (delete-file file)
       (when-let* ((buffer (get-buffer (haz-status--buffer-name file))))
         (kill-buffer buffer)))))
+
+(ert-deftest haz-hole-menu-reuses-only-a-current-observation ()
+  (let ((file (make-temp-file "haz-reuse-" nil ".hz"
+                              haz-hole-test--case-8-source)))
+    (unwind-protect
+        (let ((status (haz-hole--status-buffer file))
+              called refreshed)
+          (with-current-buffer status
+            (let ((inhibit-read-only t))
+              (haz-status--render (with-temp-buffer
+                                   (insert haz-hole-test--case-8-look-row "\n")
+                                   (car (haz-read-rows)))))
+            (setq haz-status--file-hash (haz-status--file-sha1 file)))
+          (cl-letf (((symbol-function 'haz-status-refresh)
+                     (lambda () (setq refreshed t)))
+                    ((symbol-function 'pop-to-buffer) #'ignore))
+            ;; Current observation: used at once, no Hazel run.
+            (haz-hole--with-status-observation file (lambda () (setq called t)))
+            (should (and called (not refreshed)))
+            ;; File changed: refresh first, and only then call back.
+            (setq called nil)
+            (with-temp-file file (insert "let z = ¿ in z\n"))
+            (haz-hole--with-status-observation file (lambda () (setq called t)))
+            (should (and refreshed (not called)))
+            ;; Accepted fills: the file's positions do not describe Hazel's
+            ;; program, so nothing is matched or run.
+            (setq called nil refreshed nil)
+            (with-current-buffer status
+              (setq haz-status--accepted-ops '("{}")
+                    haz-status--file-hash (haz-status--file-sha1 file)
+                    haz-status-after-render-hook nil))
+            (haz-hole--with-status-observation file (lambda () (setq called t)))
+            (should-not called)
+            (should-not refreshed))
+          (kill-buffer status))
+      (delete-file file))))
 
 (provide 'haz-hole-test)
 ;;; haz-hole-test.el ends here

@@ -275,5 +275,35 @@
                            (oref magit-root-section children))
                    '(program value holes)))))
 
+;; A hole's ordinal belongs to the observation it came from.  If the
+;; file changes afterwards, a replay would apply the ordinal to whatever
+;; hole now has it, so the fill must be refused until g refreshes.
+(ert-deftest haz-status-fill-refuses-when-the-file-changed ()
+  (let ((file (make-temp-file "haz-stale-" nil ".hz"
+                              haz-status-test--case-8-source)))
+    (unwind-protect
+        (with-temp-buffer
+          (haz-status-mode)
+          (setq haz-status--file file
+                haz-status--file-hash (haz-status--file-sha1 file))
+          (let ((inhibit-read-only t))
+            (haz-status--render (haz-status-test--row)))
+          (goto-char (oref (cadr (haz-status-test--sections 'haz-hole)) start))
+          ;; Unchanged file: the fill would run (stub the run).
+          (let (ran)
+            (cl-letf (((symbol-function 'haz-status--run)
+                       (lambda (&rest _) (setq ran t))))
+              (haz-status-fill-hole "41"))
+            (should ran))
+          ;; Someone edits the file: same hole, same ordinal, now refused.
+          (with-temp-file file
+            (insert "let z = ¿ in\n" haz-status-test--case-8-source))
+          (let (ran)
+            (cl-letf (((symbol-function 'haz-status--run)
+                       (lambda (&rest _) (setq ran t))))
+              (should-error (haz-status-fill-hole "41") :type 'user-error))
+            (should-not ran)))
+      (delete-file file))))
+
 (provide 'haz-status-test)
 ;;; haz-status-test.el ends here

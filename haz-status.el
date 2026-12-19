@@ -66,6 +66,22 @@ Every run replays them; a refusal never enters this list.")
   "The revision of the observation on screen.")
 (defvar-local haz-status--row nil
   "The observation row on screen.")
+(defvar-local haz-status--file-hash nil
+  "SHA-1 of the file contents the observation on screen was computed from.")
+
+(defun haz-status--file-sha1 (file)
+  "Return the SHA-1 of FILE's bytes, or nil if it cannot be read."
+  (when (file-readable-p file)
+    (with-temp-buffer
+      (set-buffer-multibyte nil)
+      (insert-file-contents-literally file)
+      (secure-hash 'sha1 (current-buffer)))))
+
+(defun haz-status--file-changed-p ()
+  "Return non-nil if the file differs from the one the observation used."
+  (not (equal haz-status--file-hash
+              (haz-status--file-sha1 haz-status--file))))
+
 (defvar-local haz-status-after-render-hook nil
   "Hook run, in this buffer, after an observation is rendered.")
 
@@ -133,6 +149,8 @@ checks the replay and the step's fate instead of simply rendering."
            :stderr stderr
            :noquery t)))
     (process-put process 'status-buffer status-buffer)
+    ;; Hazel reads the file when it starts; remember which contents it saw.
+    (process-put process 'file-hash (haz-status--file-sha1 haz-status--file))
     (process-put process 'stderr-buffer stderr)
     (process-put process 'ops-file ops-file)
     (process-put process 'submitted-step submitted-step)
@@ -169,6 +187,7 @@ Stored operations replay without depending on counting."
     (when (and (buffer-live-p buffer)
                (eq process (buffer-local-value 'haz-status--process buffer)))
       (with-current-buffer buffer
+        (setq haz-status--file-hash (process-get process 'file-hash))
         (setq haz-status--process nil
               haz-status--last-response
               (when (buffer-live-p (process-buffer process))
@@ -322,6 +341,11 @@ shown in the buffer and changes nothing."
     (unless hole (user-error "No hole at point"))
     (unless haz-status--revision
       (user-error "No observation on screen yet"))
+    ;; Ordinals belong to the observation; a replay against a file that has
+    ;; changed since would apply this one to whatever hole now has it.
+    (when (haz-status--file-changed-p)
+      (user-error "%s changed since this observation; g refreshes"
+                  (file-name-nondirectory haz-status--file)))
     (haz-status--run
      (append haz-status--accepted-ops
              (list (haz-status--fill-step-json (plist-get hole :ordinal)
