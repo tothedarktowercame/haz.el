@@ -1,0 +1,74 @@
+@title
+haz.el / Suggestions Are Not Edits
+
+@flags
+show_report version=1 id=b0000003-0003-0003-0003-000000000003
+
+@prompt
+# Suggestions are not edits
+
+haz.el's rule for Reazon: Reazon PROPOSES, only Hazel APPLIES. Asking
+for a suggestion leaves the session — its revision and its program —
+exactly as it was. Only an accepted step changes the session.
+
+In the real code `haz-query' never sends a step; it only messages an
+answer. This is pinned by the ERT test
+`haz-query-is-advisory-and-needs-an-observation' in test/haz-test.el,
+which checks that the buffer text and the observation are identical
+before and after a query, and that a query without an observation is
+refused outright.
+
+## Task
+
+A `Session` is a pair (revision, program) and a `Suggestion` is code
+Reazon proposes. `accept` (given) applies a suggestion as a step:
+the revision increments and the program becomes the suggestion.
+Fill the hole in `suggest` so that asking leaves the session
+unchanged — same revision, same program.
+
+The tests stay indeterminate while the hole is open and pass once it
+is filled.
+
+@hint
+`suggest` is a query, not an edit. What is the session afterwards?
+
+@reference
+### Tuples and let
+```hazel
+let session = (0, "¿") in
+let (revision, _) = session in
+revision
+```
+
+@hints
+A suggestion returns the session it was given, untouched.
+Only `accept` increments the revision.
+
+@code
+type Session = (Int, String) in
+type Suggestion = String in
+let suggest : (Session, Suggestion) -> Session = fun (session, _) ->
+  ¿
+in
+let accept : (Session, Suggestion) -> Session = fun (session, code) ->
+  let (revision, _) = session in
+  (revision + 1, code)
+in
+(suggest, accept)
+
+@solution
+type Session = (Int, String) in
+type Suggestion = String in
+let suggest : (Session, Suggestion) -> Session = fun (session, _) ->
+  session
+in
+let accept : (Session, Suggestion) -> Session = fun (session, code) ->
+  let (revision, _) = session in
+  (revision + 1, code)
+in
+(suggest, accept)
+
+@test
+test suggest(((0, "¿"), "cert")) == (0, "¿") end;
+test suggest(((3, "x"), "y")) == (3, "x") end;
+test accept((suggest(((0, "¿"), "cert")), "cert")) == (1, "cert") end

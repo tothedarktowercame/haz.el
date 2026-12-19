@@ -86,3 +86,21 @@ is about observations, not revisions; no test pins the stale-revision
 refusal. The prompt says so and points at the headless-session golden
 case 4 (`test/headless-session/expected.txt` in the Hazel worktree) as
 the only executable pin today.
+
+## Addendum 2026-12-19 (lessons 1, 3, 4, 5)
+
+- **No `let rec`.** `let rec f : T = ...` is a parse error
+  (`menhir ... column 7`). Recursion works automatically when the
+  binding carries an arrow type annotation: `let len : [Int] -> Int =
+  fun xs -> ... len ...` — see hazel-programs/README.md. (`fix f ->
+  fun ...` also parses and evaluates.)
+- **`==` on tuples of strings evaluates** (lesson 1 tests
+  `view(("¿", false)) == ("🍔", "¿")` directly). The earlier caveat was
+  only about constructors with payloads.
+- **`==` stays INDET when a string literal contains an escaped quote**
+  (`"\"cert\""`): the same expression with a plain `"cert"` string
+  PASSes. Avoid embedded quotes in test strings.
+- A test that does not evaluate the hole at all (e.g. the empty-menu
+  case in lesson 4, or testing a helper that is already complete in
+  lesson 3) PASSes even in `@code`; route such tests through the
+  reader's function if "all INDET while open" is wanted.

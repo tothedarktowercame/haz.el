@@ -1,0 +1,70 @@
+@title
+haz.el / The Hole Glyph
+
+@flags
+show_report version=1 id=b0000001-0001-0001-0001-000000000001
+
+@prompt
+# The hole glyph: display is not text
+
+haz.el's rule for showing holes: a hole marker is DISPLAYED as 🍔,
+but its TEXT stays ¿. And a ¿ inside a string literal is not a hole
+at all: it keeps its glyph and is never a jump target.
+
+In the real code this is `haz--hole-face-spec' and the font-lock rule
+that matches strings before hole markers, pinned by the ERT test
+`haz-hole-glyph-changes-display-not-text' in test/haz-test.el: the
+hole's `display' property is 🍔 while `buffer-substring-no-properties'
+still reads ¿, and the ¿ inside "¿" has no `display' property.
+
+## Task
+
+`view` takes a (text, in_string) pair and returns a
+(displayed, stored) pair: what the reader sees and what the buffer
+(and Hazel) still hold. Fill the hole so that:
+
+- a hole marker outside a string displays as 🍔 and stores ¿;
+- a ¿ inside a string is shown and stored as ¿;
+- any other text is shown and stored unchanged.
+
+The tests stay indeterminate while the hole is open and pass once it
+is filled.
+
+@hint
+Check in_string first; only outside a string does "¿" become 🍔.
+
+@reference
+### If expressions
+```hazel
+if 1 == 1 then "same" else "different"
+```
+
+### Tuples
+```hazel
+let pair = ("shown", "stored") in
+let (a, _) = pair in
+a
+```
+
+@hints
+Only a "¿" outside a string gets the glyph; the stored text never changes.
+Inside a string, return (text, text) at once.
+
+@code
+let view : (String, Bool) -> (String, String) = fun (text, in_string) ->
+  ¿
+in
+view
+
+@solution
+let view : (String, Bool) -> (String, String) = fun (text, in_string) ->
+  if in_string
+  then (text, text)
+  else if text == "¿" then ("🍔", "¿") else (text, text)
+in
+view
+
+@test
+test view(("¿", false)) == ("🍔", "¿") end;
+test view(("¿", true)) == ("¿", "¿") end;
+test view(("x", false)) == ("x", "x") end

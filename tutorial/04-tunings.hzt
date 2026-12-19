@@ -1,0 +1,121 @@
+@title
+haz.el / Tunings: One Key, One Owner
+
+@flags
+show_report version=1 id=b0000004-0004-0004-0004-000000000004
+
+@prompt
+# Tunings: one key, one owner
+
+haz.el's rule for menus: a menu is built from groups of
+(key, description) verbs, and a key claimed by two owners — built-in
+group versus tuning, or tuning versus tuning — is an ERROR naming
+both owners, raised when the menu is built. Nothing is silently
+shadowed.
+
+In the real code this is `haz--dispatch-groups' in haz-transient.el,
+pinned by the ERT test `haz-dispatch-rejects-a-key-claimed-by-two-owners'
+in test/haz-transient-test.el: building the menu with a tuning whose
+verb takes the built-in Navigate group's "n" signals an error whose
+message names both owners.
+
+## Task
+
+Below, a menu is a list of (key, owner) pairs. `build` returns
+`Ok` for a menu, or `Clash((key, owner1, owner2))` for the first key
+claimed twice — naming the owner that already holds it first. Fill
+the holes: `lookup` finds whether a key already has an owner, and
+`build` walks the pairs.
+
+The tests stay indeterminate while the holes are open and pass once
+they are filled.
+
+@hint
+`lookup` returns Absent or Present(owner). `build` stops at the first
+key that already has an owner.
+
+@reference
+### Lists and recursion
+```hazel
+let rec length : [Int] -> Int = fun xs ->
+  case xs
+  | [] => 0
+  | _ :: rest => 1 + length(rest)
+  end
+in
+length([1, 2, 3])
+```
+
+### Constructors with data
+```hazel
+type Maybe = + Absent + Present(String) in
+case Present("room")
+| Absent => "nobody"
+| Present(owner) => owner
+end
+```
+
+@hints
+lookup walks the seen list and compares keys with ==.
+On a Present(owner), build returns Clash((key, owner, new_owner)) without looking further.
+
+@code
+type Pair = (String, String) in
+type Maybe = + Absent + Present(String) in
+type Menu = + Ok + Clash((String, String, String)) in
+let lookup : ([Pair], String) -> Maybe = fun (seen, key) ->
+  ¿
+in
+let build_ : ([Pair], [Pair]) -> Menu = fun (seen, pairs) ->
+  case pairs
+  | [] => Ok
+  | (key, owner) :: rest =>
+    case lookup(seen, key)
+    | Absent => build_((key, owner) :: seen, rest)
+    | Present(other) => ¿
+    end
+  end
+in
+let build : [Pair] -> Menu = fun pairs -> build_([], pairs) in
+build
+
+@solution
+type Pair = (String, String) in
+type Maybe = + Absent + Present(String) in
+type Menu = + Ok + Clash((String, String, String)) in
+let lookup : ([Pair], String) -> Maybe = fun (seen, key) ->
+  case seen
+  | [] => Absent
+  | (k, owner) :: rest => if k == key then Present(owner) else lookup(rest, key)
+  end
+in
+let build_ : ([Pair], [Pair]) -> Menu = fun (seen, pairs) ->
+  case pairs
+  | [] => Ok
+  | (key, owner) :: rest =>
+    case lookup(seen, key)
+    | Absent => build_((key, owner) :: seen, rest)
+    | Present(other) => Clash((key, other, owner))
+    end
+  end
+in
+let build : [Pair] -> Menu = fun pairs -> build_([], pairs) in
+build
+
+@test
+test case build([("n", "nav"), ("p", "nav"), ("x", "room")])
+  | Ok => true
+  | _ => false
+  end end;
+test case build([("n", "nav"), ("n", "room")])
+  | Clash(("n", "nav", "room")) => true
+  | _ => false
+  end end;
+test case build([("z", "tuning-a"), ("z", "tuning-b")])
+  | Clash(("z", "tuning-a", "tuning-b")) => true
+  | _ => false
+  end end;
+test case build([("n", "nav")])
+  | Ok => true
+  | _ => false
+  end end

@@ -1,0 +1,130 @@
+@title
+haz.el / Hole Ordinals Belong to a Revision
+
+@flags
+show_report version=1 id=b0000005-0005-0005-0005-0000000000005
+
+@prompt
+# Hole ordinals belong to a revision
+
+haz.el's rule for filling a hole: a hole is addressed by its ordinal
+AT A REVISION. A fill names the revision of the observation on screen;
+against a changed file or a moved revision the same ordinal is
+refused, and nothing changes.
+
+Two pins in the real code. On the wire, golden case 16 of
+`test/headless-session/expected.txt` (in the Hazel worktree): after a
+fill is accepted at revision 1, a fill whose `expected_revision` is 0
+is refused with `revision_conflict`, and an ordinal that no longer
+exists is refused with `no_such_hole`. In haz.el,
+`haz-status-fill-refuses-when-the-file-changed' in
+test/haz-status-test.el pins the client-side guard: if the .hz file's
+bytes changed since the observation, `haz-status-fill-hole' refuses
+locally and never submits.
+
+## Task
+
+An `Obs` is a pair (revision, ordinals of live holes). A `Fill` is a
+pair (expected_revision, ordinal). Fill the holes in `fill` so that:
+
+- a matching revision and a live ordinal are `Accepted` with the
+  revision incremented and the ordinal removed;
+- any other revision, or an ordinal that is not live, is `Refused`
+  carrying the observation exactly as it was.
+
+The tests stay indeterminate while the holes are open and pass once
+they are filled.
+
+@hint
+Check the revision first, then membership. Only one branch increments.
+
+@reference
+### Lists and recursion
+```hazel
+let member : ([Int], Int) -> Bool = fun (xs, n) ->
+  case xs
+  | [] => false
+  | x :: rest => if x == n then true else member(rest, n)
+  end
+in
+member([0, 1, 2], 1)
+```
+
+### Constructors with data
+```hazel
+type Outcome = + Accepted((Int, [Int])) + Refused((Int, [Int])) in
+case Accepted((1, [0]))
+| Accepted((r, _)) => r
+| Refused((r, _)) => r
+end
+```
+
+@hints
+Refused carries the observation unchanged in both refusal cases.
+Removal is a recursion that keeps every ordinal except the filled one.
+
+@code
+type Obs = (Int, [Int]) in
+type Fill = (Int, Int) in
+type Outcome = + Accepted(Obs) + Refused(Obs) in
+let member : ([Int], Int) -> Bool = fun (xs, n) ->
+  case xs
+  | [] => false
+  | x :: rest => if x == n then true else member(rest, n)
+  end
+in
+let remove : ([Int], Int) -> [Int] = fun (xs, n) ->
+  case xs
+  | [] => []
+  | x :: rest => if x == n then rest else x :: remove(rest, n)
+  end
+in
+let fill : (Obs, Fill) -> Outcome = fun (obs, request) ->
+  let (revision, holes) = obs in
+  let (expected_revision, ordinal) = request in
+  ¿
+in
+fill
+
+@solution
+type Obs = (Int, [Int]) in
+type Fill = (Int, Int) in
+type Outcome = + Accepted(Obs) + Refused(Obs) in
+let member : ([Int], Int) -> Bool = fun (xs, n) ->
+  case xs
+  | [] => false
+  | x :: rest => if x == n then true else member(rest, n)
+  end
+in
+let remove : ([Int], Int) -> [Int] = fun (xs, n) ->
+  case xs
+  | [] => []
+  | x :: rest => if x == n then rest else x :: remove(rest, n)
+  end
+in
+let fill : (Obs, Fill) -> Outcome = fun (obs, request) ->
+  let (revision, holes) = obs in
+  let (expected_revision, ordinal) = request in
+  if expected_revision == revision && member(holes, ordinal)
+  then Accepted((revision + 1, remove(holes, ordinal)))
+  else Refused(obs)
+in
+fill
+
+@test
+test case fill(((0, [0, 1, 2]), (0, 1)))
+  | Accepted((1, [0, 2])) => true
+  | _ => false
+  end end;
+test case fill(((1, [0, 2]), (0, 1)))
+  | Refused((1, [0, 2])) => true
+  | _ => false
+  end end;
+test case fill(((2, [2]), (2, 1)))
+  | Refused((2, [2])) => true
+  | _ => false
+  end end;
+test case fill(((2, [2]), (2, 2)))
+  | Accepted((3, [])) => true
+  | _ => false
+  end end
