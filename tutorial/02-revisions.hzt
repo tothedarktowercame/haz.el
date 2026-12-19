@@ -1,0 +1,97 @@
+@title
+haz.el / Revisions and Stale Edits
+
+@flags
+show_report version=1 id=b0000002-0002-0002-0002-000000000002
+
+@prompt
+# Revisions and stale edits
+
+haz.el's rule for edits: an edit names the revision it was made
+against. If that is the live revision of the session, the edit is
+accepted and the revision increments by one. Otherwise the edit is
+refused and the state is unchanged.
+
+This is the same rule the headless session enforces on the wire.
+Golden case 4 in `test/headless-session/expected.txt` (in the Hazel
+worktree; "stale expected_revision 0 is refused; look shows revision
+1 unchanged") shows it end to end: a step whose `expected_revision` is
+0 against live revision 1 is refused with `revision_conflict`, and a
+following `look` reports revision 1 with the program unchanged. No ERT
+test in haz.el's `test/` currently pins the stale-revision refusal
+(`haz-query-is-advisory-and-needs-an-observation` is about
+observations, not revisions); the headless golden case is the only
+executable pin today.
+
+## Task
+
+Below, a `Session` is a pair `(revision, program)` and an `Edit` is a
+pair `(expected_revision, code)`. Fill the hole in `step` so that:
+
+- a matching `expected_revision` is `Accepted` with the new code and
+  `revision + 1`;
+- any other `expected_revision` is `Refused` and the session does not
+  change.
+
+The tests stay indeterminate while the hole is open and pass once it
+is filled.
+
+@hint
+Compare expected_revision with revision. Only one branch increments.
+
+@reference
+### If expressions
+```hazel
+if 1 == 1 then "same" else "different"
+```
+
+### Constructors with data
+```hazel
+type Outcome = + Accepted((Int, String)) + Refused in
+case Accepted((2, "done"))
+| Accepted((n, _)) => n
+| Refused => 0
+end
+```
+
+@hints
+Accept only when expected_revision == revision.
+The accepted session is (revision + 1, code); the refused session is unchanged.
+
+@code
+type Session = (Int, String) in
+type Edit = (Int, String) in
+type Outcome = + Accepted(Session) + Refused in
+let step : (Session, Edit) -> Outcome = fun (s, e) ->
+  let (revision, _) = s in
+  let (expected_revision, code) = e in
+  ¿
+in
+step
+
+@solution
+type Session = (Int, String) in
+type Edit = (Int, String) in
+type Outcome = + Accepted(Session) + Refused in
+let step : (Session, Edit) -> Outcome = fun (s, e) ->
+  let (revision, _) = s in
+  let (expected_revision, code) = e in
+  if expected_revision == revision
+  then Accepted((revision + 1, code))
+  else Refused
+in
+step
+
+@test
+test case step(((0, "let certificate_id = ¿ in certificate_id"), (0, "\"cert-id\"")))
+  | Accepted((1, "\"cert-id\"")) => true
+  | _ => false
+  end end;
+test case step(((1, "\"cert-id\""), (0, "\"stale\"")))
+  | Refused => true
+  | _ => false
+  end end;
+test case step(((1, "\"cert-id\""), (1, "\"next\"")))
+  | Accepted((2, "\"next\"")) => true
+  | _ => false
+  end end
