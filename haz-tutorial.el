@@ -60,7 +60,7 @@ leading section is not treated as @code."
     (nreverse sections)))
 
 (defun haz-tutorial--program (sections part)
-  "Return the runnable program extract.py builds from PART and @test."
+  "Return the runnable program extract.py builds from SECTIONS' PART and @test."
   (let* ((body (string-trim-right (cdr (assoc part sections))))
          (lines (split-string body "\n"))
          (last-line (car (last lines)))

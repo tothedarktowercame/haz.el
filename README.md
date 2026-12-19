@@ -13,6 +13,10 @@ evaluation; Emacs shows and navigates what Hazel printed.
 buffer. In a generated view, highlighting and hole jumps are confined to the
 printed projection.
 
+The package is lint-clean (package-lint with `package-lint-main-file` set to
+haz.el; checkdoc). The intended MELPA recipe is `recipes/haz` (not submitted);
+it ships the tutorial lessons with the package.
+
 | Key | Command |
 |---|---|
 | `M-n` / `M-p` | next / previous visible hole marker (`¿`), wrapping |

@@ -2,7 +2,7 @@
 
 ;; Author: Joseph Corneli
 ;; Version: 0.1.0
-;; Package-Requires: ((emacs "29.1") (reazon "0.1") (magit-section "4.0"))
+;; Package-Requires: ((emacs "29.1") (reazon "0.1") (magit-section "4.0") (transient "0.4.0"))
 ;; Keywords: languages
 ;; URL: https://github.com/tothedarktowercame/haz.el
 ;; SPDX-License-Identifier: MIT
@@ -125,8 +125,8 @@ Lines that are not JSON objects (CLI startup diagnostics) are skipped."
 
 (defun haz--hole-face-spec ()
   "Face spec for a hole marker, with `haz-hole-glyph' as its display.
-The keymap property puts `haz-hole-map' (RET, mouse-1) on the marker
-alone; text that is not a hole keeps the mode's own RET."
+The keymap property puts `haz-hole-map' (\\<haz-hole-map>\\[haz-hole-dispatch])
+on the marker alone; text that is not a hole keeps the mode's own RET."
   (if (equal haz-hole-glyph "¿")
       `(face haz-hole-face keymap ,haz-hole-map)
     `(face haz-hole-face display ,haz-hole-glyph keymap ,haz-hole-map)))

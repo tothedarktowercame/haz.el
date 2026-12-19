@@ -1,0 +1,3 @@
+(haz :fetcher github
+     :repo "tothedarktowercame/haz.el"
+     :files ("*.el" "tutorial/*.hzt" "tutorial/README.md" "tutorial/extract.py"))

@@ -115,7 +115,7 @@ Bound on hole markers via the `keymap' text property (see
 (defun haz-hole--with-status-observation (file fn)
   "Open the status buffer for FILE and call FN there with an observation.
 FN runs immediately if the buffer already shows one, else once the
-next render lands; no accept-process-output loop, so Emacs never blocks."
+next render lands; no `accept-process-output' loop, so Emacs never blocks."
   (let ((buffer (haz-hole--status-buffer file)))
     (with-current-buffer buffer
       (let ((hook-fn (gensym "haz-hole-status-")))
@@ -154,7 +154,7 @@ fill from there, w writes them, k discards them"
     (nreverse found)))
 
 (defun haz-hole--expected-type (hole file)
-  "Return HOLE's expected type if the status buffer has an observation.
+  "Return HOLE's expected type if FILE's status buffer has an observation.
 Never starts a Hazel run just to answer this."
   (let* ((buffer (get-buffer (haz-status--buffer-name file)))
          (row (and buffer (buffer-local-value 'haz-status--row buffer)))
