@@ -63,6 +63,17 @@ are unchanged. For Hazel's own marker:
 
 or `M-x customize-option RET haz-hole-glyph`. Any other string works too.
 
+## Tutorial
+
+`M-x haz-tutorial` picks one of the lessons in `tutorial/` (each models one
+rule of haz.el as a Hazel program with holes), writes its runnable program to
+a scratch file — the shipped `.hzt` is never edited — and shows the prompt in
+a side window. Fill holes with `RET` → `f` on a 🍔 marker, write the accepted
+fills with `w` in the status buffer, then `C-c C-c` (`haz-tutorial-check`)
+runs `hazel test --verbose` asynchronously and shows each test as PASS / FAIL
+/ INDET. `C-c C-s` shows the solution after confirmation. See
+tutorial/README.md.
+
 ## Planned
 
 Features expected of an ML-family mode such as tuareg or reason-mode, adapted
