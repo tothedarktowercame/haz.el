@@ -14,6 +14,13 @@
 (require 'haz-status)
 (require 'haz-hole)
 
+(defvar haz-test-hazel-dir
+  (file-name-as-directory
+   (or (getenv "HAZ_TEST_HAZEL_DIR")
+       (expand-file-name "~/worktrees/hazel/hole-info")))
+  "Hazel checkout with the headless session built; tests that need it skip
+when it is missing.  Set HAZ_TEST_HAZEL_DIR to use another checkout.")
+
 (defconst haz-hole-test--case-8-source
   "let g = fun (x : Int) -> ¿ in\nlet s = \"¿\" in\n(g(¿), ¿)")
 
@@ -117,21 +124,21 @@
             (kill-buffer status-buffer)))
       (delete-file file))))
 
-(defconst haz-hole-test--hazel "/home/joe/worktrees/hazel/hole-info/hazel")
+(defconst haz-hole-test--hazel (expand-file-name "hazel" haz-test-hazel-dir))
 
 (ert-deftest haz-hole-fill-runs-through-the-real-cli ()
   (skip-unless (file-executable-p haz-hole-test--hazel))
   (skip-unless (file-readable-p
-                "/home/joe/worktrees/hazel/hole-info/test/headless-session/room_holes.hz"))
+                (expand-file-name "test/headless-session/room_holes.hz" haz-test-hazel-dir)))
   (let ((file (make-temp-file "haz-hole-fill-" nil ".hz")))
     (unwind-protect
         (save-window-excursion
-          (copy-file "/home/joe/worktrees/hazel/hole-info/test/headless-session/room_holes.hz"
+          (copy-file (expand-file-name "test/headless-session/room_holes.hz" haz-test-hazel-dir)
                      file t)
           (let ((bytes (with-temp-buffer (insert-file-contents file)
                                          (buffer-string)))
                 (haz-hazel-command (list haz-hole-test--hazel "--built"))
-                (haz-hazel-directory "/home/joe/worktrees/hazel/hole-info"))
+                (haz-hazel-directory haz-test-hazel-dir))
             (with-temp-buffer
               (setq buffer-file-name file)
               (haz-mode)

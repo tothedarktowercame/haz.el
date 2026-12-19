@@ -25,7 +25,7 @@ test, not merely stay INDET.
 | Lesson | Rule | ERT pin | Golden pin |
 |---|---|---|---|
 | 01-hole-glyph | A hole is displayed as 🍔 but its text stays ¿; a ¿ inside a string is not a hole | `haz-hole-glyph-changes-display-not-text` (test/haz-test.el) | — |
-| 02-revisions | An edit names its revision; a stale edit is refused and changes nothing | — (none yet) | case 4 |
+| 02-revisions | An edit names its revision; a stale edit is refused and changes nothing | `haz-status-hazel-refuses-a-stale-revision` | case 4 |
 | 03-suggestions-are-not-edits | Reazon proposes, only Hazel applies: a suggestion leaves the session unchanged | `haz-query-is-advisory-and-needs-an-observation` (test/haz-test.el) | — |
 | 04-tunings | A menu is groups of (key, description); a key claimed by two owners is an error naming both | `haz-dispatch-rejects-a-key-claimed-by-two-owners` (test/haz-transient-test.el) | — |
 | 05-ordinals | A hole is addressed by its ordinal at a revision; against a changed file or moved revision it is refused | `haz-status-fill-refuses-when-the-file-changed` (test/haz-status-test.el) | "fill_hole fills nested and unnamed holes by ordinal…" |

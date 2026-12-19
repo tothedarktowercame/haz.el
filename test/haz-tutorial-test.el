@@ -13,6 +13,13 @@
 (require 'haz-status)
 (require 'haz-tutorial)
 
+(defvar haz-test-hazel-dir
+  (file-name-as-directory
+   (or (getenv "HAZ_TEST_HAZEL_DIR")
+       (expand-file-name "~/worktrees/hazel/hole-info")))
+  "Hazel checkout with the headless session built; tests that need it skip
+when it is missing.  Set HAZ_TEST_HAZEL_DIR to use another checkout.")
+
 (defconst haz-tutorial-test--lessons
   '("01-hole-glyph" "02-revisions" "03-suggestions-are-not-edits"
     "04-tunings" "05-ordinals"))
@@ -90,7 +97,7 @@
         (when (buffer-live-p prompt) (kill-buffer prompt))))))
 
 (defconst haz-tutorial-test--hazel
-  "/home/joe/worktrees/hazel/hole-info/hazel")
+  (expand-file-name "hazel" haz-test-hazel-dir))
 
 (defun haz-tutorial-test--await-check (buffer)
   "Wait up to 120 s for BUFFER's check process to finish."
@@ -116,7 +123,7 @@
     (unwind-protect
         (save-window-excursion
           (let ((haz-hazel-command (list haz-tutorial-test--hazel "--built"))
-                (haz-hazel-directory "/home/joe/worktrees/hazel/hole-info"))
+                (haz-hazel-directory haz-test-hazel-dir))
             (haz-tutorial-test--open-lesson "05-ordinals")
             (setq lesson-buffer (current-buffer))
             ;; Holes open: every test INDET.

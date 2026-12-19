@@ -107,6 +107,11 @@ Needs [reazon](https://github.com/nickdrozd/reazon) on the load path.
 
     emacs -Q --batch -L . -L <reazon-dir> -l test/haz-test.el -f ert-run-tests-batch-and-exit
 
+The other suites (`test/haz-*-test.el`) also need `transient` and
+`magit-section`. Tests that drive the real Hazel CLI expect a Hazel checkout
+with the headless session built, at `~/worktrees/hazel/hole-info` or wherever
+`HAZ_TEST_HAZEL_DIR` points; without one they are skipped.
+
 ## Licence
 
 MIT, the same as Hazel. See `LICENSE`.

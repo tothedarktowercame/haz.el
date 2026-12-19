@@ -11,6 +11,13 @@
 (require 'ert)
 (require 'haz-status)
 
+(defvar haz-test-hazel-dir
+  (file-name-as-directory
+   (or (getenv "HAZ_TEST_HAZEL_DIR")
+       (expand-file-name "~/worktrees/hazel/hole-info")))
+  "Hazel checkout with the headless session built; tests that need it skip
+when it is missing.  Set HAZ_TEST_HAZEL_DIR to use another checkout.")
+
 ;; Case 8 of test/headless-session/expected.txt in the Hazel worktree:
 ;; every hole is listed with its expected type and scope; a ¿ in a
 ;; string is not a hole.
@@ -75,10 +82,10 @@
       (delete-file file))))
 
 (defconst haz-status-test--hazel
-  "/home/joe/worktrees/hazel/hole-info/hazel")
+  (expand-file-name "hazel" haz-test-hazel-dir))
 
 (defconst haz-status-test--room-holes
-  "/home/joe/worktrees/hazel/hole-info/test/headless-session/room_holes.hz")
+  (expand-file-name "test/headless-session/room_holes.hz" haz-test-hazel-dir))
 
 (defun haz-status-test--await (buffer seconds)
   "Wait up to SECONDS for BUFFER's Hazel process to finish."
@@ -98,7 +105,7 @@
           (copy-file haz-status-test--room-holes file t)
           (let ((haz-hazel-command (list haz-status-test--hazel "--built"))
                 (haz-hazel-directory
-                 "/home/joe/worktrees/hazel/hole-info"))
+                 haz-test-hazel-dir))
             (with-temp-buffer
               (setq buffer-file-name file)
               (haz-status)
@@ -198,7 +205,7 @@
           (let ((bytes (with-temp-buffer (insert-file-contents file)
                                          (buffer-string)))
                 (haz-hazel-command (list haz-status-test--hazel "--built"))
-                (haz-hazel-directory "/home/joe/worktrees/hazel/hole-info"))
+                (haz-hazel-directory haz-test-hazel-dir))
             (with-temp-buffer
               (setq buffer-file-name file)
               (haz-status)
@@ -398,7 +405,7 @@ with one stored fill; Hazel runs are stubbed out."
         (save-window-excursion
           (copy-file haz-status-test--room-holes file t)
           (let ((haz-hazel-command (list haz-status-test--hazel "--built"))
-                (haz-hazel-directory "/home/joe/worktrees/hazel/hole-info")
+                (haz-hazel-directory haz-test-hazel-dir)
                 (haz-status-write-target 'file))
             (with-temp-buffer
               (setq buffer-file-name file)
@@ -440,7 +447,7 @@ This is the ERT pin named by tutorial lesson 02-revisions."
             (insert (haz-status--fill-step-json 1 "41" 0) "\n"
                     (haz-status--fill-step-json 0 "0" 0) "\n"
                     "{\"op\":\"look\"}\n"))
-          (let ((default-directory "/home/joe/worktrees/hazel/hole-info"))
+          (let ((default-directory haz-test-hazel-dir))
             (with-temp-buffer
               (should (= 0 (call-process haz-status-test--hazel nil t nil
                                          "--built" "headless-session"
