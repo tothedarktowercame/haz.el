@@ -30,8 +30,8 @@ pair `(expected_revision, code)`. Fill the hole in `step` so that:
 
 - a matching `expected_revision` is `Accepted` with the new code and
   `revision + 1`;
-- any other `expected_revision` is `Refused` and the session does not
-  change.
+- any other `expected_revision` is `Refused`, carrying the session
+  exactly as it was.
 
 The tests stay indeterminate while the hole is open and pass once it
 is filled.
@@ -47,21 +47,21 @@ if 1 == 1 then "same" else "different"
 
 ### Constructors with data
 ```hazel
-type Outcome = + Accepted((Int, String)) + Refused in
+type Outcome = + Accepted((Int, String)) + Refused((Int, String)) in
 case Accepted((2, "done"))
 | Accepted((n, _)) => n
-| Refused => 0
+| Refused((n, _)) => n
 end
 ```
 
 @hints
 Accept only when expected_revision == revision.
-The accepted session is (revision + 1, code); the refused session is unchanged.
+The accepted session is (revision + 1, code); a refusal returns s itself.
 
 @code
 type Session = (Int, String) in
 type Edit = (Int, String) in
-type Outcome = + Accepted(Session) + Refused in
+type Outcome = + Accepted(Session) + Refused(Session) in
 let step : (Session, Edit) -> Outcome = fun (s, e) ->
   let (revision, _) = s in
   let (expected_revision, code) = e in
@@ -72,13 +72,13 @@ step
 @solution
 type Session = (Int, String) in
 type Edit = (Int, String) in
-type Outcome = + Accepted(Session) + Refused in
+type Outcome = + Accepted(Session) + Refused(Session) in
 let step : (Session, Edit) -> Outcome = fun (s, e) ->
   let (revision, _) = s in
   let (expected_revision, code) = e in
   if expected_revision == revision
   then Accepted((revision + 1, code))
-  else Refused
+  else Refused(s)
 in
 step
 
@@ -88,7 +88,7 @@ test case step(((0, "let certificate_id = ¿ in certificate_id"), (0, "\"cert-id
   | _ => false
   end end;
 test case step(((1, "\"cert-id\""), (0, "\"stale\"")))
-  | Refused => true
+  | Refused((1, "\"cert-id\"")) => true
   | _ => false
   end end;
 test case step(((1, "\"cert-id\""), (1, "\"next\"")))
