@@ -110,16 +110,17 @@ Signal an error, naming both owners, if two sources claim one key."
         (push (vconcat (list title) (nreverse children)) specs)))
     (nreverse specs)))
 
-;;;###autoload
+;;;###autoload (autoload 'haz-dispatch "haz-transient" nil t)
 (transient-define-prefix haz-dispatch ()
   "Open the contextual controls for this buffer.
 The menu is rebuilt from the built-in groups plus the groups of the
 tunings enabled in `haz-tunings' each time it opens."
-  (interactive)
-  (transient--set-layout
-   'haz-dispatch
-   (transient-parse-suffixes 'haz-dispatch (haz--dispatch-groups)))
-  (transient-setup 'haz-dispatch))
+  [:class transient-columns
+   :setup-children haz--dispatch-setup-children])
+
+(defun haz--dispatch-setup-children (_children)
+  "Return this buffer's Hazel groups as parsed Transient columns."
+  (transient-parse-suffixes 'haz-dispatch (haz--dispatch-groups)))
 
 (provide 'haz-transient)
 ;;; haz-transient.el ends here

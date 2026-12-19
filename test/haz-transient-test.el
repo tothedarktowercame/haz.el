@@ -63,10 +63,9 @@
                               (equal (oref object key) "l")))
                        transient--suffixes)))
           (should suffix)
-          (should (oref suffix inactive))
-          ;; The verb must not be callable from the menu.
-          (should-not (keymapp (where-is-internal
-                                (oref suffix command) transient--transient-map))))
+          ;; Transient refuses an inactive suffix in its pre-command hook,
+          ;; not by unbinding the key, so the inactive flag is what to check.
+          (should (oref suffix inactive)))
       (transient--do-exit))))
 
 (ert-deftest haz-dispatch-rejects-a-key-claimed-by-two-owners ()
@@ -106,7 +105,10 @@
                            transient--suffixes)))
               (should suffix)
               (should-not (oref suffix inapt))
-              (call-interactively (oref suffix command))
+              ;; Press the key: resolve it through the menu's own keymap.
+              (let ((command (lookup-key transient--transient-map "x")))
+                (should (commandp command))
+                (call-interactively command))
               (should ran))
           (transient--do-exit))))))
 
