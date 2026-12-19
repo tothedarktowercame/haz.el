@@ -5,6 +5,7 @@
 ;; Package-Requires: ((emacs "29.1"))
 ;; Keywords: languages
 ;; URL: https://github.com/tothedarktowercame/haz.el
+;; SPDX-License-Identifier: MIT
 
 ;; This file is not part of GNU Emacs.
 

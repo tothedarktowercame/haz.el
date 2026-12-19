@@ -43,3 +43,7 @@ than applied.
 ## Tests
 
     emacs -Q --batch -L . -l test/haz-test.el -f ert-run-tests-batch-and-exit
+
+## Licence
+
+MIT, the same as Hazel. See `LICENSE`.
