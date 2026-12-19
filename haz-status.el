@@ -66,6 +66,8 @@ Every run replays them; a refusal never enters this list.")
   "The revision of the observation on screen.")
 (defvar-local haz-status--row nil
   "The observation row on screen.")
+(defvar-local haz-status-after-render-hook nil
+  "Hook run, in this buffer, after an observation is rendered.")
 
 (defvar-keymap haz-status-mode-map
   :parent magit-section-mode-map
@@ -287,7 +289,8 @@ rather than rendering the refusal row as if it were a program."
                     (insert (format "  %s : %s\n"
                                     (plist-get binding :name)
                                     (plist-get binding :type))))
-                (insert "  (empty)\n")))))))))
+                (insert "  (empty)\n")))))))
+  (run-hooks 'haz-status-after-render-hook)))
 
 (defun haz-status-visit-hole ()
   "Visit the source at the line and column of the hole section at point."

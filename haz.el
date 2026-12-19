@@ -119,11 +119,17 @@ Lines that are not JSON objects (CLI startup diagnostics) are skipped."
      (3 font-lock-constant-face nil t)
      (4 (haz--hole-face-spec) nil t))))
 
+(defvar-keymap haz-hole-map
+  "RET" #'haz-hole-dispatch
+  "<mouse-1>" #'haz-hole-dispatch)
+
 (defun haz--hole-face-spec ()
-  "Face spec for a hole marker, with `haz-hole-glyph' as its display."
+  "Face spec for a hole marker, with `haz-hole-glyph' as its display.
+The keymap property puts `haz-hole-map' (RET, mouse-1) on the marker
+alone; text that is not a hole keeps the mode's own RET."
   (if (equal haz-hole-glyph "¿")
-      'haz-hole-face
-    `(face haz-hole-face display ,haz-hole-glyph)))
+      `(face haz-hole-face keymap ,haz-hole-map)
+    `(face haz-hole-face display ,haz-hole-glyph keymap ,haz-hole-map)))
 
 ;;;; Mode
 
@@ -147,7 +153,7 @@ Hazel; typing directly into the view never edits the program.
   :group 'haz
   (setq-local font-lock-defaults '(haz--font-lock t))
   (setq-local font-lock-extra-managed-props
-              (cons 'display font-lock-extra-managed-props)))
+              (cons 'display (cons 'keymap font-lock-extra-managed-props))))
 
 ;;;###autoload
 (add-to-list 'auto-mode-alist '("\\.hz\\'" . haz-mode))
@@ -263,6 +269,7 @@ Return the message shown."
     (find-file-read-only file)))
 
 (require 'haz-transient)
+(require 'haz-hole)
 
 (provide 'haz)
 ;;; haz.el ends here
