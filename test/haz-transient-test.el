@@ -112,5 +112,38 @@
               (should ran))
           (transient--do-exit))))))
 
+(ert-deftest haz-dispatch-has-no-built-ins-outside-haz-mode ()
+  (haz-transient-test--with-tuning haz-test-outside-tuning
+      '(("Room" ("x" "room action" ignore)))
+    (with-temp-buffer
+      ;; fundamental-mode: no Navigate/Query, tunings still available.
+      (should-not (haz--dispatch-groups))
+      (setq haz-tunings '(haz-test-outside-tuning))
+      (should (equal (haz-transient-test--keys (haz--dispatch-groups)) '("x"))))))
+
+(ert-deftest haz-dispatch-with-tunings-survives-refresh-and-runs-verbs ()
+  (let (ran)
+    (haz-transient-test--with-tuning haz-test-explicit-tuning
+        `(("Room" ("x" "run it" ,(lambda () (interactive) (setq ran t)))))
+      (with-temp-buffer
+        ;; fundamental-mode, no haz-tunings: the request alone governs.
+        (haz-dispatch-with-tunings '(haz-test-explicit-tuning))
+        (unwind-protect
+            (progn
+              (should-not (cl-find-if
+                           (lambda (object)
+                             (and (transient-suffix-p object)
+                                  (member (oref object key) '("n" "p" "l" "r"))))
+                           transient--suffixes))
+              ;; Refresh after the dynamic binding is gone: same menu.
+              (transient--refresh-transient)
+              (let ((command (lookup-key transient--transient-map "x")))
+                (should (commandp command))
+                (call-interactively command))
+              (should ran)
+              (should (equal (plist-get (oref transient--prefix scope) :tunings)
+                          '(haz-test-explicit-tuning))))
+          (transient--do-exit))))))
+
 (provide 'haz-transient-test)
 ;;; haz-transient-test.el ends here

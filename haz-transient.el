@@ -46,6 +46,12 @@ PROPS is a plist with :groups; see `haz-define-tuning'.")
 A derived mode or a room sets this buffer-locally; each name must have
 been registered with `haz-define-tuning'.")
 
+(defvar haz--requested-tunings nil
+  "Tunings dynamically requested for the menu being built, if any.
+Bound by `haz-dispatch-with-tunings'; the initial setup stashes the
+value in the prefix's scope so a Transient refresh keeps the same
+tunings after the dynamic binding is gone.")
+
 (defmacro haz-define-tuning (name &rest props)
   "Register a tuning named NAME (a symbol) with PROPS.
 PROPS is a plist.  Its :groups entry is a list of (TITLE VERB ...)
@@ -64,16 +70,30 @@ then appear in that buffer's `haz-dispatch' menu."
      ',name))
 
 (defun haz--builtin-groups ()
-  "Return the built-in groups for the current buffer as (TITLE OWNER VERB...)."
-  (append
-   (list (list "Navigate" "the built-in Navigate group"
-               '("n" "next hole" haz-next-hole)
-               '("p" "previous hole" haz-previous-hole)
-               '("l" "open nearby log" haz-open-nearby-log
-                 :if (lambda () (haz--nearby-logs)))))
-   (when haz--observation
-     (list (list "Query" "the built-in Query group"
-                 '("r" "ask Reazon about the observation" haz-query))))))
+  "Return the built-in groups for the current buffer as (TITLE OWNER VERB...).
+Built-ins exist only in buffers derived from `haz-mode'; a menu opened
+elsewhere (for example by `haz-dispatch-with-tunings') shows tunings only."
+  (when (derived-mode-p 'haz-mode)
+    (append
+     (list (list "Navigate" "the built-in Navigate group"
+                 '("n" "next hole" haz-next-hole)
+                 '("p" "previous hole" haz-previous-hole)
+                 '("l" "open nearby log" haz-open-nearby-log
+                   :if (lambda () (haz--nearby-logs)))))
+     (when haz--observation
+       (list (list "Query" "the built-in Query group"
+                   '("r" "ask Reazon about the observation" haz-query)))))))
+
+(defun haz--menu-tunings ()
+  "Return the tuning names for the menu being built.
+A dynamic request (`haz-dispatch-with-tunings') wins; on a Transient
+refresh the request is recovered from the prefix's scope; otherwise the
+buffer-local `haz-tunings' applies."
+  (or haz--requested-tunings
+      (and transient--prefix
+           (eq (oref transient--prefix command) 'haz-dispatch)
+           (plist-get (oref transient--prefix scope) :tunings))
+      haz-tunings))
 
 (defun haz--tuning-groups ()
   "Return the enabled tunings' groups as (TITLE OWNER VERB...) lists."
@@ -86,7 +106,7 @@ then appear in that buffer's `haz-dispatch' menu."
                  (append (list (car group) (format "the `%s' tuning" name))
                          (cdr group)))
                (plist-get entry :groups))))
-   haz-tunings))
+   (haz--menu-tunings)))
 
 (defun haz--verb-spec (verb)
   "Translate a (KEY DESCRIPTION COMMAND [:if PREDICATE]) VERB to a suffix spec."
@@ -119,8 +139,21 @@ tunings enabled in `haz-tunings' each time it opens."
    :setup-children haz--dispatch-setup-children])
 
 (defun haz--dispatch-setup-children (_children)
-  "Return this buffer's Hazel groups as parsed Transient columns."
+  "Return this buffer's Hazel groups as parsed Transient columns.
+A dynamic tuning request is stashed in the prefix's scope so that a
+later refresh rebuilds the same menu."
+  (when (and haz--requested-tunings transient--prefix)
+    (oset transient--prefix scope (list :tunings haz--requested-tunings)))
   (transient-parse-suffixes 'haz-dispatch (haz--dispatch-groups)))
+
+;;;###autoload
+(defun haz-dispatch-with-tunings (tunings)
+  "Open `haz-dispatch' showing TUNINGS regardless of `haz-tunings'.
+TUNINGS is a list of names registered with `haz-define-tuning'.  The
+request is stored in the prefix's scope, so a Transient refresh keeps
+showing the same tunings after this function returns."
+  (let ((haz--requested-tunings tunings))
+    (call-interactively #'haz-dispatch)))
 
 (provide 'haz-transient)
 ;;; haz-transient.el ends here
