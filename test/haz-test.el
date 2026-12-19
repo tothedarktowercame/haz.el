@@ -55,15 +55,10 @@
     (should-not haz--observation)
     (should-not (haz--hole-positions))))
 
-(ert-deftest haz-dispatch-without-controls-is-a-user-error ()
+(ert-deftest haz-dispatch-is-the-contextual-controls-command ()
   (with-temp-buffer
     (haz-mode)
-    (should (eq (key-binding (kbd "C-c C-m")) #'haz-dispatch))
-    (should-error (haz-dispatch) :type 'user-error)
-    (let (called)
-      (setq haz-dispatch-function (lambda () (interactive) (setq called t)))
-      (haz-dispatch)
-      (should called))))
+    (should (eq (key-binding (kbd "C-c C-m")) #'haz-dispatch))))
 
 (ert-deftest haz-read-rows-skips-non-json-lines ()
   (with-temp-buffer

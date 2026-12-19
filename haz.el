@@ -25,7 +25,7 @@
 ;; Key bindings:
 ;;   M-n / M-p   next / previous visible hole marker
 ;;   C-c C-q     ask Reazon about the accepted observation (no edit)
-;;   C-c C-m     contextual controls, when `haz-dispatch-function' is set
+;;   C-c C-m     contextual controls (`haz-dispatch'; see haz-transient.el)
 
 ;;; Code:
 
@@ -60,10 +60,6 @@ hole positions stay `¿'."
   "Non-nil for generated plain source without an accepted observation.")
 (defvar-local haz--candidate-fills nil
   "Declared candidate fills for this view: suggestions, not edits.")
-
-(defvar-local haz-dispatch-function nil
-  "Command that opens contextual controls for this buffer, or nil.
-A derived mode or a room sets this; `haz-dispatch' calls it.")
 
 ;;;; NDJSON helpers for Hazel's headless editor protocol
 
@@ -155,13 +151,6 @@ Hazel; typing directly into the view never edits the program.
 
 ;;;###autoload
 (add-to-list 'auto-mode-alist '("\\.hz\\'" . haz-mode))
-
-(defun haz-dispatch ()
-  "Open the contextual controls for this buffer."
-  (interactive)
-  (unless haz-dispatch-function
-    (user-error "No Hazel controls are defined for this buffer"))
-  (call-interactively haz-dispatch-function))
 
 ;;;; Projections
 
@@ -272,6 +261,8 @@ Return the message shown."
                           (name (completing-read "Inspect nearby NDJSON: " names nil t)))
                      (expand-file-name name (file-name-directory (car logs))))))))
     (find-file-read-only file)))
+
+(require 'haz-transient)
 
 (provide 'haz)
 ;;; haz.el ends here

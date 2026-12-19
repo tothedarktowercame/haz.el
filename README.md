@@ -17,11 +17,16 @@ printed projection.
 |---|---|
 | `M-n` / `M-p` | next / previous visible hole marker (`¿`), wrapping |
 | `C-c C-q` | ask Reazon (miniKanren) about the accepted observation: open-hole status, named holes, declared fill suggestions; never edits |
-| `C-c C-m` | contextual controls, when a derived mode sets `haz-dispatch-function` |
+| `C-c C-m` | open the contextual controls menu (`haz-dispatch`, a Transient): built-in Navigate and Query groups plus the groups of any tunings enabled in the buffer |
 
 Library functions for derived modes: `haz-insert-projection`,
 `haz-insert-source`, `haz-clear-projection`, `haz-read-rows` (NDJSON replies
-from Hazel's headless CLI), `haz-open-nearby-log`.
+from Hazel's headless CLI), `haz-open-nearby-log`. A derived mode or a room
+extends `haz-dispatch` by registering a tuning with `haz-define-tuning`
+(`(TITLE VERB...)` groups, each verb `(KEY DESCRIPTION COMMAND [:if
+PREDICATE])`) and adding its name to the buffer-local `haz-tunings` list. A
+key claimed by two sources in one buffer is an error when the menu is built,
+naming both owners.
 
 
 ## Hole glyph
