@@ -170,5 +170,85 @@
             (should (string-match-p "Program" (buffer-string)))))
       (delete-file file))))
 
+(defun haz-status-test--goto-hole (ordinal)
+  "Move point to the hole section with ORDINAL."
+  (goto-char (oref (cl-find-if (lambda (s) (= (plist-get (oref s value) :ordinal)
+                                             ordinal))
+                               (haz-status-test--sections 'haz-hole))
+                   start)))
+
+(defun haz-status-test--buffer-text (buffer)
+  "Return BUFFER's contents without properties."
+  (with-current-buffer buffer
+    (buffer-substring-no-properties (point-min) (point-max))))
+
+(ert-deftest haz-status-fill-step-json-is-exact ()
+  (should (equal (haz-status--fill-step-json 2 "1" 3)
+                 "{\"op\":\"step\",\"expected_revision\":3,\"tool\":\"fill_hole\",\"args\":{\"hole\":2,\"code\":\"1\"}}"))
+  (should (equal (haz-status--store-step (haz-status--fill-step-json 2 ")" 3))
+                 "{\"op\":\"step\",\"expected_revision\":\"next\",\"tool\":\"fill_hole\",\"args\":{\"hole\":2,\"code\":\")\"}}")))
+
+(ert-deftest haz-status-fills-holes-through-hazel ()
+  (skip-unless (file-executable-p haz-status-test--hazel))
+  (skip-unless (file-readable-p haz-status-test--room-holes))
+  (let ((file (make-temp-file "haz-status-fill-" nil ".hz")))
+    (unwind-protect
+        (save-window-excursion
+          (copy-file haz-status-test--room-holes file t)
+          (let ((bytes (with-temp-buffer (insert-file-contents file)
+                                         (buffer-string)))
+                (haz-hazel-command (list haz-status-test--hazel "--built"))
+                (haz-hazel-directory "/home/joe/worktrees/hazel/hole-info"))
+            (with-temp-buffer
+              (setq buffer-file-name file)
+              (haz-status)
+              (let ((buffer (get-buffer (haz-status--buffer-name file))))
+                (should (haz-status-test--await buffer 120))
+                (with-current-buffer buffer
+                  ;; 1. Fill hole 1 with 41: accepted at revision 1.
+                  (haz-status-test--goto-hole 1)
+                  (haz-status-fill-hole "41")
+                  (should (haz-status-test--await buffer 120))
+                  (should (= 1 haz-status--revision))
+                  (should (= 2 (length (haz-status-test--sections 'haz-hole))))
+                  (should (string-match-p (regexp-quote "(?, ?)")
+                                          (haz-status-test--buffer-text buffer)))
+                  (should (= 1 (length haz-status--accepted-ops)))
+                  ;; 2. Fill hole 0 with x + 1: accepted at revision 2.
+                  (haz-status-test--goto-hole 0)
+                  (haz-status-fill-hole "x + 1")
+                  (should (haz-status-test--await buffer 120))
+                  (should (= 2 haz-status--revision))
+                  (should (string-match-p (regexp-quote "(42, ?)")
+                                          (haz-status-test--buffer-text buffer)))
+                  (should (= 2 (length haz-status--accepted-ops)))
+                  ;; The stored ops replay without counting.
+                  (should (string-match-p
+                           (regexp-quote "\"expected_revision\":\"next\"")
+                           (car haz-status--accepted-ops)))
+                  ;; 3. A fill that is not a whole term is refused.
+                  (haz-status-test--goto-hole 0)
+                  (haz-status-fill-hole ") in 5")
+                  (should (haz-status-test--await buffer 120))
+                  (should (string-match-p "Refused: incomplete_fill"
+                                          (haz-status-test--buffer-text buffer)))
+                  (should (= 2 haz-status--revision))
+                  (should (= 2 (length haz-status--accepted-ops)))
+                  ;; 4. Stale on-screen revision: submit behind Hazel's back.
+                  (setq haz-status--revision 1)
+                  (haz-status-test--goto-hole 0)
+                  (haz-status-fill-hole "0")
+                  (should (haz-status-test--await buffer 120))
+                  (should (string-match-p "Refused: \\(replay_conflict\\|revision_conflict\\)"
+                                          (haz-status-test--buffer-text buffer)))
+                  (should (= 2 (length haz-status--accepted-ops)))
+                  ;; The file was never written.
+                  (should (equal bytes (with-temp-buffer
+                                         (insert-file-contents file)
+                                         (buffer-string)))))))))
+      (delete-file file)
+      (when-let* ((buffer (get-buffer (haz-status--buffer-name file))))
+        (kill-buffer buffer)))))
+
 (provide 'haz-status-test)
 ;;; haz-status-test.el ends here

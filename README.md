@@ -25,7 +25,10 @@ printed projection.
 sections: the printed Program (highlighted), the Value, and one collapsible
 section per hole with its sort, line:column, expected type and scope. Inside
 the status buffer: `g` refreshes, `TAB` toggles a section, `RET` on a hole
-visits the source at that line and column, `$` shows the raw NDJSON request
+visits the source at that line and column, `f` on a hole prompts for code and
+fills it through Hazel (the accepted observation is shown; a refusal is shown
+and changes nothing; the file is never written), `k` discards the accepted
+operations after confirmation, `$` shows the raw NDJSON request
 and response, `q` quits. The CLI command and directory are customizable via
 `haz-hazel-command` and `haz-hazel-directory`. The status buffer never edits
 the program.

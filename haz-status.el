@@ -16,11 +16,18 @@
 ;; never edits the program.
 ;;
 ;; Keys:
-;;   g     refresh (run look again)
+;;   g     refresh (replays the buffer's accepted operations)
 ;;   TAB   toggle the section at point (magit-section)
 ;;   RET   on a hole, visit the source at the hole's line and column
+;;   f     on a hole, fill it through Hazel (accepted state is shown;
+;;         a refusal is shown and changes nothing)
+;;   k     discard the accepted operations (after confirmation)
 ;;   $     show the raw NDJSON request and response of the last run
 ;;   q     quit-window
+;;
+;; The .hz file is never written.  The session's revisions live for one
+;; process, so the buffer keeps a list of accepted operations and
+;; replays them on every run, with "expected_revision":"next".
 
 ;;; Code:
 
@@ -49,10 +56,21 @@
   "The NDJSON request sent in the last run.")
 (defvar-local haz-status--last-response nil
   "The raw stdout of the last run.")
+(defvar-local haz-status--accepted-ops nil
+  "Accepted operations, as NDJSON strings with \"expected_revision\":\"next\".
+Every run replays them; a refusal never enters this list.")
+(defvar-local haz-status--refusal nil
+  "The refusal (CODE . MESSAGE) of the last run, shown until the next run.")
+(defvar-local haz-status--revision nil
+  "The revision of the observation on screen.")
+(defvar-local haz-status--row nil
+  "The observation row on screen.")
 
 (defvar-keymap haz-status-mode-map
   :parent magit-section-mode-map
   "g" #'haz-status-refresh
+  "f" #'haz-status-fill-hole
+  "k" #'haz-status-discard
   "$" #'haz-status-show-session
   "RET" #'haz-status-visit-hole
   "q" #'quit-window)
@@ -79,16 +97,27 @@
       (pop-to-buffer (current-buffer)))))
 
 (defun haz-status-refresh ()
-  "Run Hazel's headless session with a single look and render the result."
+  "Re-run the session, replaying this buffer's accepted operations."
   (interactive)
+  (haz-status--run (append haz-status--accepted-ops nil)))
+
+(defun haz-status--run (ops &optional submitted-step)
+  "Run the session on OPS (a list of NDJSON op strings), asynchronously.
+When OPS is empty a single look is sent.  SUBMITTED-STEP, if non-nil, is
+the new fill_hole step that OPS ends with; `haz-status--finish' then
+checks the replay and the step's fate instead of simply rendering."
   (unless haz-status--file (user-error "No Hazel file is attached to this buffer"))
   (when (process-live-p haz-status--process)
     (delete-process haz-status--process))
+  (setq haz-status--refusal nil)
   (let ((inhibit-read-only t))
     (erase-buffer)
     (insert "Waiting for Hazel…\n"))
-  (let* ((ops (make-temp-file "haz-status-ops-" nil ".ndjson"
-                              (setq haz-status--last-request "{\"op\":\"look\"}\n")))
+  (let* ((request (concat (mapconcat #'identity (or ops '("{\"op\":\"look\"}"))
+                                     "\n")
+                          "\n"))
+         (ops-file (make-temp-file "haz-status-ops-" nil ".ndjson"
+                                   (setq haz-status--last-request request)))
          (stderr (generate-new-buffer " *haz-status stderr*"))
          (status-buffer (current-buffer))
          (default-directory (or haz-hazel-directory default-directory))
@@ -97,18 +126,33 @@
            :name "haz-status"
            :buffer (generate-new-buffer " *haz-status out*")
            :command (append haz-hazel-command
-                            (list "headless-session" haz-status--file ops))
+                            (list "headless-session" haz-status--file ops-file))
            :stderr stderr
            :noquery t)))
     (process-put process 'status-buffer status-buffer)
     (process-put process 'stderr-buffer stderr)
-    (process-put process 'ops-file ops)
+    (process-put process 'ops-file ops-file)
+    (process-put process 'submitted-step submitted-step)
     (setq haz-status--process process)
     (set-process-sentinel
      process
      (lambda (proc _event)
        (when (memq (process-status proc) '(exit signal))
          (haz-status--finish proc))))))
+
+(defun haz-status--fill-step-json (ordinal code revision)
+  "Return the fill_hole step for ORDINAL with CODE at REVISION as JSON."
+  (json-serialize (list :op "step"
+                        :expected_revision revision
+                        :tool "fill_hole"
+                        :args (list :hole ordinal :code code))))
+
+(defun haz-status--store-step (step)
+  "Return STEP (a JSON op string) with \"expected_revision\":\"next\".
+Stored operations replay without depending on counting."
+  (json-serialize
+   (plist-put (json-parse-string step :object-type 'plist)
+              :expected_revision "next")))
 
 (defun haz-status--finish (process)
   "Render the result of the finished Hazel PROCESS in its status buffer."
@@ -135,7 +179,8 @@
                              (insert response)
                              (haz-read-rows))))
                 (if-let* ((row (car rows)))
-                    (haz-status--render row)
+                    (haz-status--finish-rows rows
+                                             (process-get process 'submitted-step))
                   (insert "Hazel returned no observation rows.\n")))
             (insert (format "Hazel failed (exit status %s).\n\n" exit))
             (when (buffer-live-p stderr-buffer)
@@ -156,9 +201,45 @@
       (forward-line (- lines))
       (buffer-substring-no-properties (point) (point-max)))))
 
+(defun haz-status--finish-rows (rows submitted-step)
+  "Render ROWS of a finished run; SUBMITTED-STEP is the new step, if any.
+With a step, the replayed accepted operations must reproduce the
+on-screen revision before the step's fate is considered; a refusal
+changes nothing and is shown until the next run."
+  (if (not submitted-step)
+      (haz-status--render (car (last rows)))
+    (let* ((replay-rows (butlast rows))
+           (replayed (car (last replay-rows)))
+           (final (car (last rows))))
+      (cond
+       ((and replayed (/= (plist-get replayed :revision) haz-status--revision))
+        (setq haz-status--refusal
+              (cons "replay_conflict"
+                    (format "replay does not reproduce revision %s (got %s)"
+                            haz-status--revision (plist-get replayed :revision))))
+        (haz-status--render haz-status--row))
+       ((equal (plist-get final :status) "accepted")
+        (setq haz-status--accepted-ops
+              (append haz-status--accepted-ops
+                      (list (haz-status--store-step submitted-step))))
+        (haz-status--render final)
+        (message "Hazel accepted: revision %s" (plist-get final :revision)))
+       (t
+        (setq haz-status--refusal
+              (cons (format "%s" (plist-get final :code))
+                    (format "%s" (plist-get final :message))))
+        (haz-status--render haz-status--row))))))
+
 (defun haz-status--render (row)
   "Render observation ROW (a plist from `haz-read-rows') in this buffer."
+  (setq haz-status--row row
+        haz-status--revision (plist-get row :revision))
   (magit-insert-section (haz-status)
+    (when haz-status--refusal
+      (insert (propertize (format "Refused: %s — %s\n"
+                                  (car haz-status--refusal)
+                                  (cdr haz-status--refusal))
+                          'face 'haz-hole-face)))
     (magit-insert-section (program)
       (magit-insert-heading "Program")
       (haz-insert-projection row)
@@ -198,6 +279,40 @@
       (goto-char (point-min))
       (forward-line (1- (plist-get hole :line)))
       (forward-char (1- (plist-get hole :column))))))
+
+(defun haz-status-fill-hole (code)
+  "Fill the hole at point through Hazel with CODE, without editing the file.
+The step carries the revision of the observation on screen; a refusal is
+shown in the buffer and changes nothing."
+  (interactive
+   (let* ((section (magit-current-section))
+          (hole (and section (eq (oref section type) 'haz-hole)
+                     (oref section value))))
+     (unless hole (user-error "No hole at point"))
+     (list (read-string (format "Fill hole %s (expects %s): "
+                                (plist-get hole :ordinal)
+                                (or (plist-get hole :expected) "?"))))))
+  (let* ((section (magit-current-section))
+         (hole (and section (eq (oref section type) 'haz-hole)
+                    (oref section value))))
+    (unless hole (user-error "No hole at point"))
+    (unless haz-status--revision
+      (user-error "No observation on screen yet"))
+    (haz-status--run
+     (append haz-status--accepted-ops
+             (list (haz-status--fill-step-json (plist-get hole :ordinal)
+                                               code
+                                               haz-status--revision)))
+     (haz-status--fill-step-json (plist-get hole :ordinal)
+                                 code
+                                 haz-status--revision))))
+
+(defun haz-status-discard ()
+  "Discard the accepted operations and refresh from the file, after asking."
+  (interactive)
+  (when (yes-or-no-p "Discard the accepted operations and re-read the file? ")
+    (setq haz-status--accepted-ops nil)
+    (haz-status-refresh)))
 
 (defun haz-status-show-session ()
   "Show the raw NDJSON request and response of the last run, read-only."
