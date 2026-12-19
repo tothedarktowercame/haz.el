@@ -46,6 +46,11 @@ since. `w` and `f` are refused when the file changed after the observation on
 screen (`g` refreshes), because a hole's ordinal belongs to the observation
 it was read from.
 
+Numbering: hole ordinals count from 0, in the order Hazel lists the holes
+(a hole's `ordinal` in the observation, sent as `hole` in a `fill_hole`
+step), while lines and columns count from 1,
+as in Emacs's mode line. The status buffer shows both as Hazel sends them.
+
 Library functions for derived modes: `haz-insert-projection`,
 `haz-insert-source`, `haz-clear-projection`, `haz-read-rows` (NDJSON replies
 from Hazel's headless CLI), `haz-open-nearby-log`. A derived mode or a room
