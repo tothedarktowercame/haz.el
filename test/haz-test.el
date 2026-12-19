@@ -101,5 +101,44 @@
           (kill-buffer buffer)))
       (delete-directory directory t))))
 
+;;;; Reazon
+
+(require 'haz-reazon)
+
+(ert-deftest haz-reazon-distinguishes-named-holes-from-open-status ()
+  (should (equal (haz-reazon-query "named holes" '(:open ["a" "b"]) nil)
+                 '("a" "b")))
+  ;; A nested hole: nothing fillable by name, but the program is still open.
+  (should-not (haz-reazon-query "named holes" '(:open [] :open_holes t) nil))
+  (should (equal (haz-reazon-query "open-hole status" '(:open [] :open_holes t) nil)
+                 '("open holes")))
+  (should (equal (haz-reazon-query "open-hole status" '(:open [] :open_holes :false) nil)
+                 '("no open holes")))
+  (should-error (haz-reazon-query "bogus" '(:open []) nil) :type 'user-error))
+
+(ert-deftest haz-query-is-advisory-and-needs-an-observation ()
+  (with-temp-buffer
+    (haz-mode)
+    (should (eq (key-binding (kbd "C-c C-q")) #'haz-query))
+    (should-error (haz-query "named holes") :type 'user-error)
+    (let ((candidate '("x" "\"cert\"" "declared")))
+      (let ((inhibit-read-only t))
+        (haz-insert-projection '(:program "let x = ¿ in x" :revision 0
+                                 :open ["x"] :open_holes t)
+                               (list candidate)))
+      (let ((before (buffer-string)) (observation haz--observation))
+        (should (string-match-p "r0: x ← \"cert\" \\[declared; not applied\\]"
+                                (haz-query "fill suggestions")))
+        (should (equal before (buffer-string)))
+        (should (eq observation haz--observation)))
+      ;; Once Hazel reports the program closed, no suggestion is offered.
+      (let ((inhibit-read-only t))
+        (erase-buffer)
+        (haz-insert-projection '(:program "let x = \"cert\" in x" :revision 1
+                                 :open [] :open_holes :false)
+                               (list candidate)))
+      (should (string-match-p "r1: none" (haz-query "fill suggestions")))
+      (should (string-match-p "r1: no open holes" (haz-query "open-hole status"))))))
+
 (provide 'haz-test)
 ;;; haz-test.el ends here

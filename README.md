@@ -16,11 +16,13 @@ printed projection.
 | Key | Command |
 |---|---|
 | `M-n` / `M-p` | next / previous visible hole marker (`¿`), wrapping |
+| `C-c C-q` | ask Reazon (miniKanren) about the accepted observation: open-hole status, named holes, declared fill suggestions; never edits |
 | `C-c C-m` | contextual controls, when a derived mode sets `haz-dispatch-function` |
 
 Library functions for derived modes: `haz-insert-projection`,
 `haz-insert-source`, `haz-clear-projection`, `haz-read-rows` (NDJSON replies
 from Hazel's headless CLI), `haz-open-nearby-log`.
+
 
 ## Planned
 
@@ -42,7 +44,9 @@ than applied.
 
 ## Tests
 
-    emacs -Q --batch -L . -l test/haz-test.el -f ert-run-tests-batch-and-exit
+Needs [reazon](https://github.com/nickdrozd/reazon) on the load path.
+
+    emacs -Q --batch -L . -L <reazon-dir> -l test/haz-test.el -f ert-run-tests-batch-and-exit
 
 ## Licence
 

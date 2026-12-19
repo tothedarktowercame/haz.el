@@ -2,7 +2,7 @@
 
 ;; Author: Joseph Corneli
 ;; Version: 0.1.0
-;; Package-Requires: ((emacs "29.1"))
+;; Package-Requires: ((emacs "29.1") (reazon "0.1"))
 ;; Keywords: languages
 ;; URL: https://github.com/tothedarktowercame/haz.el
 ;; SPDX-License-Identifier: MIT
@@ -24,6 +24,7 @@
 ;;
 ;; Key bindings:
 ;;   M-n / M-p   next / previous visible hole marker
+;;   C-c C-q     ask Reazon about the accepted observation (no edit)
 ;;   C-c C-m     contextual controls, when `haz-dispatch-function' is set
 
 ;;; Code:
@@ -116,6 +117,7 @@ Lines that are not JSON objects (CLI startup diagnostics) are skipped."
 (defvar-keymap haz-mode-map
   "M-n" #'haz-next-hole
   "M-p" #'haz-previous-hole
+  "C-c C-q" #'haz-query
   "C-c C-m" #'haz-dispatch)
 
 ;;;###autoload
@@ -202,6 +204,32 @@ CANDIDATES are declared suggestions for this view, not edits or verdicts."
   "Move to the previous visible hole marker, wrapping at the beginning."
   (interactive)
   (haz--jump-hole -1))
+
+;;;; Reazon queries
+
+(declare-function haz-reazon-query "haz-reazon" (question observation candidates))
+(defvar haz-reazon-questions)
+
+(defun haz-query (question)
+  "Ask Reazon QUESTION about the accepted observation, without editing it.
+Return the message shown."
+  (interactive
+   (progn
+     (require 'haz-reazon)
+     (list (completing-read "Ask Reazon about Hazel: " haz-reazon-questions nil t))))
+  (unless haz--observation (user-error "No accepted Hazel projection to query"))
+  (require 'haz-reazon)
+  (let ((answers (haz-reazon-query question haz--observation haz--candidate-fills)))
+    (message "Reazon · %s · r%s: %s"
+             question (plist-get haz--observation :revision)
+             (if answers
+                 (if (equal question "fill suggestions")
+                     (mapconcat (lambda (candidate)
+                                  (format "%s ← %s [%s; not applied]"
+                                          (nth 0 candidate) (nth 1 candidate) (nth 2 candidate)))
+                                answers "; ")
+                   (mapconcat #'identity answers ", "))
+               "none"))))
 
 ;;;; Nearby operation logs
 
