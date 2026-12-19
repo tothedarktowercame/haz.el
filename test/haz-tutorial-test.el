@@ -161,5 +161,43 @@
         (delete-file (buffer-local-value 'haz-tutorial--scratch lesson-buffer))
         (kill-buffer lesson-buffer)))))
 
+(ert-deftest haz-tutorial-check-notes-unwritten-fills ()
+  (require 'haz-status)
+  (let* ((scratch "/tmp/haz-tutorial-note-test/05-ordinals.hz")
+         (status (get-buffer-create (haz-status--buffer-name scratch))))
+    (unwind-protect
+        (progn
+          (with-current-buffer status
+            (setq-local haz-status--accepted-ops '("{}" "{}")))
+          (with-temp-buffer
+            (haz-tutorial--note-unwritten-fills scratch)
+            (should (string-match-p "2 accepted fill(s) .* not written yet"
+                                    (buffer-string))))
+          ;; Written (none stored): no note.
+          (with-current-buffer status (setq haz-status--accepted-ops nil))
+          (with-temp-buffer
+            (haz-tutorial--note-unwritten-fills scratch)
+            (should (equal (buffer-string) ""))))
+      (kill-buffer status))))
+
+(ert-deftest haz-tutorial-superseded-check-does-not-overwrite ()
+  (let* ((results (generate-new-buffer " *results*"))
+         (old (make-process :name "old-check" :command '("true")
+                            :buffer (generate-new-buffer " *old*")
+                            :sentinel #'ignore :noquery t)))
+    (unwind-protect
+        (with-temp-buffer
+          (while (process-live-p old) (accept-process-output old 0.1))
+          (setq-local haz-tutorial--process 'a-newer-run)
+          (with-current-buffer results (insert "Waiting for Hazel…\n"))
+          (process-put old 'caller (current-buffer))
+          (process-put old 'results-buffer results)
+          (haz-tutorial--finish-check old)
+          ;; The newer run's "Waiting" stays; the old run is not shown.
+          (should (equal (with-current-buffer results (buffer-string))
+                         "Waiting for Hazel…\n"))
+          (should (eq haz-tutorial--process 'a-newer-run)))
+      (kill-buffer results))))
+
 (provide 'haz-tutorial-test)
 ;;; haz-tutorial-test.el ends here

@@ -22,6 +22,9 @@
 (require 'cl-lib)
 (require 'haz)
 
+(declare-function haz-status--buffer-name "haz-status" (file))
+(defvar haz-status--accepted-ops)
+
 (defgroup haz-tutorial nil
   "Work haz.el's tutorial lessons."
   :group 'haz
@@ -136,7 +139,11 @@ The shipped .hzt is never edited: the runnable program (the lesson's
         (let ((inhibit-read-only t))
           (erase-buffer)
           (insert (cdr (assoc "prompt" sections))
-                  "\nKeys here: c check · s show solution\n"))
+                  "\nTo work it: RET on a 🍔 in the lesson opens the hole menu;"
+                  "\nf fills the hole through Hazel's status buffer, where w"
+                  "\nwrites the accepted fills to the lesson file.  Then check."
+                  "\nThe lesson buffer is read-only: Hazel makes every edit."
+                  "\n\nKeys here: c check · s show solution\n"))
         (haz-tutorial-prompt-mode)
         (setq haz-tutorial--scratch scratch
               haz-tutorial--sections sections))
@@ -177,6 +184,7 @@ The shipped .hzt is never edited: the runnable program (the lesson's
         (erase-buffer)
         (insert "Waiting for Hazel…\n")))
     (process-put process 'caller caller)
+    (process-put process 'scratch scratch)
     (process-put process 'results-buffer results)
     (process-put process 'stderr-buffer stderr)
     (setq haz-tutorial--process process)
@@ -194,20 +202,39 @@ The shipped .hzt is never edited: the runnable program (the lesson's
         (caller (process-get process 'caller))
         (stderr-buffer (process-get process 'stderr-buffer))
         (exit (process-exit-status process)))
-    (when (buffer-live-p results)
+    ;; A check superseded by a newer one (c pressed again) must not
+    ;; overwrite the newer run's results.
+    (when (and (buffer-live-p results)
+               (buffer-live-p caller)
+               (eq process (buffer-local-value 'haz-tutorial--process caller)))
       (with-current-buffer results
         (let ((inhibit-read-only t)
               (output (with-current-buffer (process-buffer process)
                         (buffer-string))))
           (erase-buffer)
-          (haz-tutorial--render-check output exit stderr-buffer))))
-    (when (buffer-live-p caller)
+          (haz-tutorial--render-check output exit stderr-buffer)
+          (haz-tutorial--note-unwritten-fills
+           (process-get process 'scratch))))
       (with-current-buffer caller
         (setq haz-tutorial--process nil)))
     (when (buffer-live-p (process-buffer process))
       (kill-buffer (process-buffer process)))
     (when (buffer-live-p stderr-buffer)
       (kill-buffer stderr-buffer))))
+
+(defun haz-tutorial--note-unwritten-fills (scratch)
+  "Say so if SCRATCH's status buffer holds fills not yet written.
+The check reads the file, so such fills are not part of what it tested."
+  (let* ((status (get-buffer (haz-status--buffer-name scratch)))
+         (count (and status
+                     (length (buffer-local-value 'haz-status--accepted-ops
+                                                 status)))))
+    (when (and count (> count 0))
+      (insert (propertize
+               (format "\n%d accepted fill(s) in %s are not written yet, so \
+this check did not see them; w there writes them.\n"
+                       count (buffer-name status))
+               'face 'warning)))))
 
 (defun haz-tutorial--render-check (output exit stderr-buffer)
   "Insert OUTPUT's test lines with faces; EXIT and STDERR-BUFFER on failure."
