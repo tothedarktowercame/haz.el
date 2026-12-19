@@ -17,6 +17,7 @@
 
 (require 'cl-lib)
 (require 'haz-transient)
+(require 'magit-section)
 
 (declare-function haz-status "haz-status" ())
 (declare-function haz-status-mode "haz-status" ())
@@ -37,12 +38,23 @@
 (defvar-local haz--hole-requested nil
   "Hole identity (:line :column) dynamically bound for the hole menu.")
 
+(defun haz-hole--hole-face-p (face)
+  "Return non-nil if FACE is `haz-hole-face' or an alias of it.
+Buffers built on haz-mode under another name (futon3c's rooms) keep
+their own face symbol as a `face-alias' of `haz-hole-face'."
+  (let ((seen nil))
+    (while (and (symbolp face) face (not (eq face 'haz-hole-face))
+                (not (memq face seen)))
+      (push face seen)
+      (setq face (get face 'face-alias)))
+    (eq face 'haz-hole-face)))
+
 (defun haz-hole--at-point ()
   "Return (:line L :column C) when point is on a hole marker, else nil.
 A ¿ inside a string literal has the string face, not `haz-hole-face',
 so it is not a hole here — matching what Hazel reports."
   (when (and (eq (char-after) ?¿)
-             (eq (get-text-property (point) 'face) 'haz-hole-face))
+             (haz-hole--hole-face-p (get-text-property (point) 'face)))
     ;; Count characters, not columns: the display glyph (🍔, width 2)
     ;; would skew `current-column' past the first marker on a line.
     (list :line (line-number-at-pos)
@@ -62,8 +74,12 @@ stale scope must not leak between invocations."
 (haz-define-tuning hole
   :groups
   (("Hole"
-    ("f" "Fill through Hazel" haz-hole-fill)
-    ("s" "Show in status" haz-hole-show-in-status)
+    ;; Both work through the status buffer of the visited .hz file, so
+    ;; they are offered only in buffers visiting one.
+    ("f" "Fill through Hazel" haz-hole-fill
+     :if (lambda () buffer-file-name))
+    ("s" "Show in status" haz-hole-show-in-status
+     :if (lambda () buffer-file-name))
     ("q" "Ask Reazon" haz-hole-query
      :if (lambda () haz--observation)))))
 
@@ -148,11 +164,13 @@ Never starts a Hazel run just to answer this."
 (defun haz-hole-fill (code)
   "Fill the menu's hole through Hazel with CODE.
 Opens or reuses the file's status buffer; once its observation is
-rendered, runs the D1 fill on the hole whose line:column matches."
+rendered, fills the hole whose line:column matches."
   (interactive
    (let* ((hole (haz-hole--current))
           (expected (and hole buffer-file-name
                          (haz-hole--expected-type hole buffer-file-name))))
+     (unless buffer-file-name
+       (user-error "This buffer is not visiting a .hz file"))
      (unless hole (user-error "No hole here"))
      (list (read-string (format "Fill hole at %d:%d%s: "
                                 (plist-get hole :line) (plist-get hole :column)
@@ -161,7 +179,8 @@ rendered, runs the D1 fill on the hole whose line:column matches."
                                   ""))))))
   (let ((hole (haz-hole--current))
         (file buffer-file-name))
-    (unless (and hole file) (user-error "No hole here"))
+    (unless file (user-error "This buffer is not visiting a .hz file"))
+    (unless hole (user-error "No hole here"))
     (haz-hole--with-status-observation
      file
      (lambda ()
@@ -182,7 +201,8 @@ rendered, runs the D1 fill on the hole whose line:column matches."
   (interactive)
   (let ((hole (haz-hole--current))
         (file buffer-file-name))
-    (unless (and hole file) (user-error "No hole here"))
+    (unless file (user-error "This buffer is not visiting a .hz file"))
+    (unless hole (user-error "No hole here"))
     (haz-hole--with-status-observation
      file
      (lambda ()

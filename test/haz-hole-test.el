@@ -196,5 +196,35 @@
           (kill-buffer status))
       (delete-file file))))
 
+;; Buffers built on haz-mode under another name (futon3c's rooms) put
+;; their own face symbol, an alias of `haz-hole-face', on holes; and they
+;; usually visit no file, where fill and show-in-status cannot work.
+(ert-deftest haz-hole-menu-in-a-derived-non-file-buffer ()
+  (put 'haz-hole-test--room-face 'face-alias 'haz-hole-face)
+  (with-temp-buffer
+    (haz-mode)
+    (let ((inhibit-read-only t))
+      (insert "let x = ")
+      (insert (propertize "¿" 'face 'haz-hole-test--room-face))
+      (insert " in x"))
+    (goto-char (point-min))
+    (search-forward "¿")
+    (backward-char)
+    ;; The aliased face is recognised as a hole.
+    (should (equal (haz-hole--at-point) '(:line 1 :column 9)))
+    ;; Without a file, f and s are not offered.
+    (haz-hole-dispatch)
+    (unwind-protect
+        (dolist (key '("f" "s"))
+          (let ((suffix (seq-find (lambda (obj) (equal (oref obj key) key))
+                                  transient--suffixes)))
+            (should suffix)
+            (should (oref suffix inactive))))
+      (transient-quit-all))
+    ;; Called directly, they say why.
+    (should (equal (cadr (should-error (haz-hole-show-in-status)
+                                       :type 'user-error))
+                   "This buffer is not visiting a .hz file"))))
+
 (provide 'haz-hole-test)
 ;;; haz-hole-test.el ends here
