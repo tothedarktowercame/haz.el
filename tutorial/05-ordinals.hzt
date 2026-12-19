@@ -12,8 +12,10 @@ AT A REVISION. A fill names the revision of the observation on screen;
 against a changed file or a moved revision the same ordinal is
 refused, and nothing changes.
 
-Two pins in the real code. On the wire, golden case 16 of
-`test/headless-session/expected.txt` (in the Hazel worktree): after a
+Two pins in the real code. On the wire, the golden case "fill_hole fills
+nested and unnamed holes by ordinal; stale and missing ordinals are
+refused" in `test/headless-session/run.sh` and `expected.txt` (Hazel
+branch `headless-session-holes`): after a
 fill is accepted at revision 1, a fill whose `expected_revision` is 0
 is refused with `revision_conflict`, and an ordinal that no longer
 exists is refused with `no_such_hole`. In haz.el,

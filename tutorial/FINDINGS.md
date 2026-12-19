@@ -2,7 +2,7 @@
 
 Discovery packet: one lesson, `02-revisions.hzt`, in Hazel's `.hzt`
 tutorial format, and what Hazel's tooling does with it. Environment:
-`/home/joe/worktrees/hazel/hole-info` (built CLI via `./hazel --built`;
+a Hazel checkout of branch `headless-session-holes` (built CLI via `./hazel --built`;
 not rebuilt, not edited).
 
 ## 1. Does `./hazel --built test` report INDET on @code and PASS on @solution?
@@ -80,7 +80,7 @@ concatenation verifies under the CLI without any wrapper semantics).
 ## ERT cross-reference
 
 The `@prompt` names the right ERT test: there is none.
-`grep -n ert-deftest /home/joe/code/haz.el/test/haz-test.el` lists
+`grep -n ert-deftest test/haz-test.el` lists
 `haz-query-is-advisory-and-needs-an-observation` as the closest, but it
 is about observations, not revisions; no test pins the stale-revision
 refusal. The prompt says so and points at the headless-session golden
