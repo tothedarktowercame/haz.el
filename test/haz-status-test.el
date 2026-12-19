@@ -18,9 +18,9 @@
   "Hazel checkout with the headless session built; tests that need it skip
 when it is missing.  Set HAZ_TEST_HAZEL_DIR to use another checkout.")
 
-;; Case 8 of test/headless-session/expected.txt in the Hazel worktree:
-;; every hole is listed with its expected type and scope; a ¿ in a
-;; string is not a hole.
+;; The golden case headed "every hole is listed with its expected type and
+;; scope; a ¿ in a string is not a hole" in test/headless-session/expected.txt
+;; of the Hazel worktree (case numbers move as cases are added).
 (defconst haz-status-test--case-8-look-row
   "{\"status\":\"looked\",\"revision\":0,\"program\":\"let g = fun (x : Int) -> ¿ in\\nlet s = \\\"¿\\\" in\\n(g(¿), ¿)\",\"value\":\"(?, ?)\",\"open\":[],\"holes\":[{\"ordinal\":0,\"sort\":\"expression\",\"line\":1,\"column\":26,\"expected\":\"?\",\"scope\":[{\"name\":\"g\",\"type\":\"Int -> ?\"},{\"name\":\"x\",\"type\":\"Int\"}]},{\"ordinal\":1,\"sort\":\"expression\",\"line\":3,\"column\":4,\"expected\":\"Int\",\"scope\":[{\"name\":\"g\",\"type\":\"Int -> ?\"},{\"name\":\"s\",\"type\":\"String\"}]},{\"ordinal\":2,\"sort\":\"expression\",\"line\":3,\"column\":8,\"expected\":\"?\",\"scope\":[{\"name\":\"g\",\"type\":\"Int -> ?\"},{\"name\":\"s\",\"type\":\"String\"}]}],\"open_holes\":true}")
 
