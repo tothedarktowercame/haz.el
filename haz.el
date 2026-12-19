@@ -2,7 +2,7 @@
 
 ;; Author: Joseph Corneli
 ;; Version: 0.1.0
-;; Package-Requires: ((emacs "29.1") (reazon "0.1"))
+;; Package-Requires: ((emacs "29.1") (reazon "0.1") (magit-section "4.0"))
 ;; Keywords: languages
 ;; URL: https://github.com/tothedarktowercame/haz.el
 ;; SPDX-License-Identifier: MIT

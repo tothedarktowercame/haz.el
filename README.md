@@ -18,6 +18,17 @@ printed projection.
 | `M-n` / `M-p` | next / previous visible hole marker (`¿`), wrapping |
 | `C-c C-q` | ask Reazon (miniKanren) about the accepted observation: open-hole status, named holes, declared fill suggestions; never edits |
 | `C-c C-m` | open the contextual controls menu (`haz-dispatch`, a Transient): built-in Navigate and Query groups plus the groups of any tunings enabled in the buffer |
+| `M-x haz-status` | open a magit-style status buffer for the visited `.hz` file |
+
+`haz-status` runs Hazel's headless session asynchronously with a single
+`{"op":"look"}` and renders the observation in read-only magit-section
+sections: the printed Program (highlighted), the Value, and one collapsible
+section per hole with its sort, line:column, expected type and scope. Inside
+the status buffer: `g` refreshes, `TAB` toggles a section, `RET` on a hole
+visits the source at that line and column, `$` shows the raw NDJSON request
+and response, `q` quits. The CLI command and directory are customizable via
+`haz-hazel-command` and `haz-hazel-directory`. The status buffer never edits
+the program.
 
 Library functions for derived modes: `haz-insert-projection`,
 `haz-insert-source`, `haz-clear-projection`, `haz-read-rows` (NDJSON replies
