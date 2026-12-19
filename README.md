@@ -1,0 +1,45 @@
+# haz.el
+
+An Emacs major mode for [Hazel](https://hazel.org) programs.
+
+Hazel is a live functional language with typed holes, edited structurally.
+`haz.el` presents Hazel source and the programs Hazel's headless editor prints
+("projections"). Hazel remains the authority on edit validity, types, holes and
+evaluation; Emacs shows and navigates what Hazel printed.
+
+## Status
+
+0.1.0, read-only. Visiting a `.hz` file gives highlighting and a read-only
+buffer. In a generated view, highlighting and hole jumps are confined to the
+printed projection.
+
+| Key | Command |
+|---|---|
+| `M-n` / `M-p` | next / previous visible hole marker (`¿`), wrapping |
+| `C-c C-m` | contextual controls, when a derived mode sets `haz-dispatch-function` |
+
+Library functions for derived modes: `haz-insert-projection`,
+`haz-insert-source`, `haz-clear-projection`, `haz-read-rows` (NDJSON replies
+from Hazel's headless CLI), `haz-open-nearby-log`.
+
+## Planned
+
+Features expected of an ML-family mode such as tuareg or reason-mode, adapted
+to Hazel:
+
+1. An editable `haz-mode` for source, with the current viewer as
+   `haz-view-mode`; syntax table, `# … #` comments, full keyword set
+   (`test`, `typfun`, `rec`, `fix`, `module`, …) and all hole forms
+   (`?`, `?e`, `?t`, `?p`, `?tp`, `¿`).
+2. SMIE indentation and motion (`let … in`, `case | p => e end`, `test … end`).
+3. imenu, which-function, defun navigation.
+4. Evaluate the buffer through Hazel's headless CLI; `next-error`; flymake.
+5. Type at point, eldoc and formatting, if the CLI exposes them.
+
+Hazel-specific: a list of holes with expected types, and filling a named hole
+through Hazel with a revision check, so that a stale edit is refused rather
+than applied.
+
+## Tests
+
+    emacs -Q --batch -L . -l test/haz-test.el -f ert-run-tests-batch-and-exit
