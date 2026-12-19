@@ -116,7 +116,11 @@
         (stderr-buffer (process-get process 'stderr-buffer))
         (ops-file (process-get process 'ops-file))
         (exit (process-exit-status process)))
-    (when (buffer-live-p buffer)
+    ;; A run superseded by a later refresh (g pressed again) was killed on
+    ;; purpose: it must not overwrite the newer run's display or clear its
+    ;; process slot.
+    (when (and (buffer-live-p buffer)
+               (eq process (buffer-local-value 'haz-status--process buffer)))
       (with-current-buffer buffer
         (setq haz-status--process nil
               haz-status--last-response

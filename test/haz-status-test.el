@@ -143,5 +143,32 @@
       (when-let* ((buffer (get-buffer (haz-status--buffer-name file))))
         (kill-buffer buffer)))))
 
+;; A run that has already exited but whose sentinel has not run yet when g
+;; is pressed again must not, once its sentinel runs, overwrite the newer
+;; run's "Waiting" display or clear its process slot.
+(ert-deftest haz-status-superseded-run-does-not-overwrite-the-newer-one ()
+  (let* ((file (make-temp-file "haz-status-twice-" nil ".hz" "let a = ¿ in a"))
+         (row "{\"status\":\"looked\",\"revision\":0,\"program\":\"let a = ¿ in a\",\"value\":\"?\",\"open\":[\"a\"],\"open_holes\":true,\"holes\":[]}")
+         (haz-hazel-command
+          (list "sh" "-c" (format "sleep \"$HAZ_DELAY\"; echo '%s'" row) "sh"))
+         (process-environment (cons "HAZ_DELAY=0" process-environment)))
+    (unwind-protect
+        (with-current-buffer (find-file-noselect file)
+          (haz-status)
+          (with-current-buffer (haz-status--buffer-name file)
+            ;; Let the first run exit without letting Emacs run its sentinel.
+            (let ((end (+ (float-time) 0.5))) (while (< (float-time) end)))
+            (setq process-environment (cons "HAZ_DELAY=2" process-environment))
+            (haz-status-refresh)
+            (let ((newer haz-status--process))
+              (accept-process-output nil 0.3)  ; the stale sentinel runs here
+              (should (eq haz-status--process newer))
+              (should (string-match-p "Waiting for Hazel" (buffer-string))))
+            (let ((deadline (+ (float-time) 10)))
+              (while (and (< (float-time) deadline) haz-status--process)
+                (accept-process-output nil 0.1)))
+            (should (string-match-p "Program" (buffer-string)))))
+      (delete-file file))))
+
 (provide 'haz-status-test)
 ;;; haz-status-test.el ends here
