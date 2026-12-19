@@ -425,5 +425,39 @@ with one stored fill; Hazel runs are stubbed out."
                 (kill-buffer buffer)))))
       (delete-file file))))
 
+(ert-deftest haz-status-hazel-refuses-a-stale-revision ()
+  "One wire session: fill at r0 accepted, the same step at r0 refused.
+The look afterwards reports r1 with the program the first fill made.
+This is the ERT pin named by tutorial lesson 02-revisions."
+  (skip-unless (file-executable-p haz-status-test--hazel))
+  (skip-unless (file-readable-p haz-status-test--room-holes))
+  (let ((file (make-temp-file "haz-status-stale-" nil ".hz"))
+        (ops-file (make-temp-file "haz-status-stale-ops-" nil ".ndjson")))
+    (unwind-protect
+        (progn
+          (copy-file haz-status-test--room-holes file t)
+          (with-temp-file ops-file
+            (insert (haz-status--fill-step-json 1 "41" 0) "\n"
+                    (haz-status--fill-step-json 0 "0" 0) "\n"
+                    "{\"op\":\"look\"}\n"))
+          (let ((default-directory "/home/joe/worktrees/hazel/hole-info"))
+            (with-temp-buffer
+              (should (= 0 (call-process haz-status-test--hazel nil t nil
+                                         "--built" "headless-session"
+                                         file ops-file)))
+              (pcase-let ((`(,accepted ,refused ,looked) (haz-read-rows)))
+                (should (equal (plist-get accepted :status) "accepted"))
+                (should (= 1 (plist-get accepted :revision)))
+                (should (equal (plist-get refused :status) "refused"))
+                (should (equal (plist-get refused :code) "revision_conflict"))
+                (should (= 1 (plist-get refused :revision)))
+                (should (equal (plist-get looked :status) "looked"))
+                (should (= 1 (plist-get looked :revision)))
+                ;; The stale step changed nothing.
+                (should (equal (plist-get looked :program)
+                               (plist-get accepted :program)))))))
+      (delete-file file)
+      (delete-file ops-file))))
+
 (provide 'haz-status-test)
 ;;; haz-status-test.el ends here

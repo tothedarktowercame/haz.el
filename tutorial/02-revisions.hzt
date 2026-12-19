@@ -12,16 +12,15 @@ against. If that is the live revision of the session, the edit is
 accepted and the revision increments by one. Otherwise the edit is
 refused and the state is unchanged.
 
-This is the same rule the headless session enforces on the wire.
+This is the same rule the headless session enforces on the wire. The
+ERT test `haz-status-hazel-refuses-a-stale-revision`
+(test/haz-status-test.el) pins it against the real Hazel CLI: one
+session fills a hole at revision 0 (accepted, revision 1), sends the
+same step at revision 0 again (refused with `revision_conflict`), and
+a following `look` reports revision 1 with the program unchanged.
 Golden case 4 in `test/headless-session/expected.txt` (in the Hazel
 worktree; "stale expected_revision 0 is refused; look shows revision
-1 unchanged") shows it end to end: a step whose `expected_revision` is
-0 against live revision 1 is refused with `revision_conflict`, and a
-following `look` reports revision 1 with the program unchanged. No ERT
-test in haz.el's `test/` currently pins the stale-revision refusal
-(`haz-query-is-advisory-and-needs-an-observation` is about
-observations, not revisions); the headless golden case is the only
-executable pin today.
+1 unchanged") shows the same three rows end to end.
 
 ## Task
 
