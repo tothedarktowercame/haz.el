@@ -250,5 +250,30 @@
       (when-let* ((buffer (get-buffer (haz-status--buffer-name file))))
         (kill-buffer buffer)))))
 
+;; Rows the real CLI returns when a stored fill no longer applies: the
+;; .hz file was edited after hole 3 was filled, so the replay refuses it.
+(defconst haz-status-test--stale-replay-rows
+  "{\"status\":\"accepted\",\"revision\":1,\"program\":\"let a = 1 in a\",\"value\":\"1\",\"open\":[],\"holes\":[],\"open_holes\":false}
+{\"status\":\"refused\",\"revision\":1,\"code\":\"no_such_hole\",\"message\":\"no hole with that ordinal at this revision\"}
+")
+
+(ert-deftest haz-status-refresh-shows-a-stored-fill-that-no-longer-applies ()
+  (with-temp-buffer
+    (haz-status-mode)
+    (let ((rows (with-temp-buffer
+                  (insert haz-status-test--stale-replay-rows)
+                  (haz-read-rows)))
+          (inhibit-read-only t))
+      (haz-status--finish-rows rows nil))
+    ;; The refusal is shown, not swallowed.
+    (should (equal (car haz-status--refusal) "no_such_hole"))
+    (should (string-match-p "Refused: no_such_hole" (buffer-string)))
+    ;; The last observation Hazel made is rendered, not the refusal row.
+    (should (= haz-status--revision 1))
+    (should (string-match-p "let a = 1 in a" (buffer-string)))
+    (should (equal (mapcar (lambda (s) (oref s type))
+                           (oref magit-root-section children))
+                   '(program value holes)))))
+
 (provide 'haz-status-test)
 ;;; haz-status-test.el ends here

@@ -34,6 +34,7 @@
 (require 'cl-lib)
 (require 'haz)
 (require 'magit-section)
+(require 'seq)
 
 (defgroup haz-status nil
   "Status buffer over Hazel's headless session."
@@ -207,7 +208,7 @@ With a step, the replayed accepted operations must reproduce the
 on-screen revision before the step's fate is considered; a refusal
 changes nothing and is shown until the next run."
   (if (not submitted-step)
-      (haz-status--render (car (last rows)))
+      (haz-status--render-replay rows)
     (let* ((replay-rows (butlast rows))
            (replayed (car (last replay-rows)))
            (final (car (last rows))))
@@ -229,6 +230,26 @@ changes nothing and is shown until the next run."
               (cons (format "%s" (plist-get final :code))
                     (format "%s" (plist-get final :message))))
         (haz-status--render haz-status--row))))))
+
+(defun haz-status--render-replay (rows)
+  "Render a replay of the accepted operations whose results are ROWS.
+If Hazel refused a stored operation (the .hz file changed since it
+was accepted), show the refusal and the last observation Hazel made,
+rather than rendering the refusal row as if it were a program."
+  (let ((refused (seq-find (lambda (row)
+                             (equal (plist-get row :status) "refused"))
+                           rows))
+        (shown (seq-find (lambda (row) (plist-member row :program))
+                         (reverse rows))))
+    (when refused
+      (setq haz-status--refusal
+            (cons (format "%s" (plist-get refused :code))
+                  (format "a stored fill no longer applies (%s); k discards them"
+                          (plist-get refused :message)))))
+    (if shown
+        (haz-status--render shown)
+      (insert (format "Refused: %s — %s\nHazel made no observation.\n"
+                      (car haz-status--refusal) (cdr haz-status--refusal))))))
 
 (defun haz-status--render (row)
   "Render observation ROW (a plist from `haz-read-rows') in this buffer."
