@@ -305,5 +305,125 @@
             (should-not ran)))
       (delete-file file))))
 
+;;;; Writing accepted fills (w)
+
+(defmacro haz-status-test--with-accepted (source program &rest body)
+  "Run BODY in a status buffer on a temp file holding SOURCE.
+The buffer shows an accepted observation whose program is PROGRAM,
+with one stored fill; Hazel runs are stubbed out."
+  (declare (indent 2))
+  `(let ((file (make-temp-file "haz-write-" nil ".hz" ,source))
+         (refreshed 0))
+     (unwind-protect
+         (with-temp-buffer
+           (haz-status-mode)
+           (setq haz-status--file file
+                 haz-status--file-hash (haz-status--file-sha1 file)
+                 haz-status--accepted-ops
+                 '("{\"op\":\"step\",\"expected_revision\":\"next\",\"tool\":\"fill_hole\",\"args\":{\"hole\":0,\"code\":\"1\"}}"))
+           (let ((inhibit-read-only t))
+             (haz-status--render
+              (list :status "accepted" :revision 1 :program ,program
+                    :value "1" :holes [])))
+           (cl-letf (((symbol-function 'haz-status-refresh)
+                      (lambda () (setq refreshed (1+ refreshed)))))
+             ,@body))
+       (when (file-exists-p (haz-status--sidecar file))
+         (delete-file (haz-status--sidecar file)))
+       (delete-file file))))
+
+(ert-deftest haz-status-write-saves-hazels-program-to-the-file ()
+  (haz-status-test--with-accepted "let a = ¿ in\n\n  a # kept #\n"
+      "let a = 1 in\n\n  a # kept #"
+    (let ((haz-status-write-target 'file))
+      (haz-status-write))
+    ;; The file is Hazel's program, layout and comment kept, final newline
+    ;; kept because the original had one.
+    (should (equal (with-temp-buffer
+                     (insert-file-contents file) (buffer-string))
+                   "let a = 1 in\n\n  a # kept #\n"))
+    ;; The fills are now in the file, so they are no longer stored.
+    (should-not haz-status--accepted-ops)
+    (should (= refreshed 1))))
+
+(ert-deftest haz-status-write-refuses-what-it-cannot-write-safely ()
+  ;; File changed since the observation.
+  (haz-status-test--with-accepted "let a = ¿ in a\n" "let a = 1 in a"
+    (with-temp-file file (insert "let b = ¿ in b\n"))
+    (should-error (haz-status-write) :type 'user-error)
+    (should (equal (with-temp-buffer (insert-file-contents file)
+                                     (buffer-string))
+                   "let b = ¿ in b\n")))
+  ;; A stored fill no longer replayed: the program on screen lacks it.
+  (haz-status-test--with-accepted "let a = ¿ in a\n" "let a = 1 in a"
+    (setq haz-status--replay-broken t)
+    (should-error (haz-status-write) :type 'user-error)
+    (should (equal (with-temp-buffer (insert-file-contents file)
+                                     (buffer-string))
+                   "let a = ¿ in a\n")))
+  ;; Nothing accepted.
+  (haz-status-test--with-accepted "let a = ¿ in a\n" "let a = ¿ in a"
+    (setq haz-status--accepted-ops nil)
+    (should-error (haz-status-write) :type 'user-error)))
+
+(ert-deftest haz-status-write-tentatively-saves-fills-beside-the-file ()
+  (haz-status-test--with-accepted "let a = ¿ in a\n" "let a = 1 in a"
+    (let ((haz-status-write-target 'ops)
+          (ops haz-status--accepted-ops))
+      (haz-status-write)
+      ;; The .hz file is untouched; the fills are beside it.
+      (should (equal (with-temp-buffer (insert-file-contents file)
+                                       (buffer-string))
+                     "let a = ¿ in a\n"))
+      (should (file-exists-p (haz-status--sidecar file)))
+      ;; A new status buffer on the same file picks them up.
+      (with-temp-buffer
+        (haz-status-mode)
+        (setq haz-status--file file)
+        (haz-status--load-sidecar)
+        (should (equal haz-status--accepted-ops ops)))
+      ;; Once the file changes, they are not loaded.
+      (with-temp-file file (insert "let a = ¿ in (a, a)\n"))
+      (with-temp-buffer
+        (haz-status-mode)
+        (setq haz-status--file file)
+        (haz-status--load-sidecar)
+        (should-not haz-status--accepted-ops)))))
+
+(ert-deftest haz-status-write-after-a-real-fill ()
+  (skip-unless (file-executable-p haz-status-test--hazel))
+  (skip-unless (file-readable-p haz-status-test--room-holes))
+  (let ((file (make-temp-file "haz-status-write-" nil ".hz")))
+    (unwind-protect
+        (save-window-excursion
+          (copy-file haz-status-test--room-holes file t)
+          (let ((haz-hazel-command (list haz-status-test--hazel "--built"))
+                (haz-hazel-directory "/home/joe/worktrees/hazel/hole-info")
+                (haz-status-write-target 'file))
+            (with-temp-buffer
+              (setq buffer-file-name file)
+              (haz-status)
+              (let ((buffer (get-buffer (haz-status--buffer-name file))))
+                (should (haz-status-test--await buffer 120))
+                (with-current-buffer buffer
+                  (haz-status-test--goto-hole 1)
+                  (haz-status-fill-hole "41")
+                  (should (haz-status-test--await buffer 120))
+                  (should (= 1 haz-status--revision))
+                  (let ((program (plist-get haz-status--row :program)))
+                    (haz-status-write)
+                    (should (string-prefix-p
+                             program
+                             (with-temp-buffer (insert-file-contents file)
+                                               (buffer-string)))))
+                  ;; The refresh reads the written file: revision 0, the
+                  ;; filled hole gone, nothing stored.
+                  (should (haz-status-test--await buffer 120))
+                  (should (= 0 haz-status--revision))
+                  (should (= 2 (length (haz-status-test--sections 'haz-hole))))
+                  (should-not haz-status--accepted-ops))
+                (kill-buffer buffer)))))
+      (delete-file file))))
+
 (provide 'haz-status-test)
 ;;; haz-status-test.el ends here

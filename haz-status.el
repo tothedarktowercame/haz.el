@@ -49,6 +49,16 @@
   "Working directory for the Hazel CLI, or nil for `default-directory'."
   :type '(choice (const nil) directory))
 
+(defcustom haz-status-write-target 'file
+  "Where \\<haz-status-mode-map>\\[haz-status-write] writes the accepted fills.
+`file': write Hazel's program to the .hz file (the default), after which
+the file and its buffer show the fills and the stored fills are cleared.
+`ops': the tentative mode; the .hz file is left untouched and the fills
+are saved as NDJSON beside it (FILE.ndjson), to be replayed the next
+time a status buffer is opened on the file."
+  :type '(choice (const :tag "Write the .hz file" file)
+                 (const :tag "Save fills beside it, tentatively" ops)))
+
 (defvar-local haz-status--file nil
   "The .hz file this status buffer reports on.")
 (defvar-local haz-status--process nil
@@ -66,6 +76,8 @@ Every run replays them; a refusal never enters this list.")
   "The revision of the observation on screen.")
 (defvar-local haz-status--row nil
   "The observation row on screen.")
+(defvar-local haz-status--replay-broken nil
+  "Non-nil when the last run could not replay every accepted fill.")
 (defvar-local haz-status--file-hash nil
   "SHA-1 of the file contents the observation on screen was computed from.")
 
@@ -90,6 +102,7 @@ Every run replays them; a refusal never enters this list.")
   "g" #'haz-status-refresh
   "f" #'haz-status-fill-hole
   "k" #'haz-status-discard
+  "w" #'haz-status-write
   "$" #'haz-status-show-session
   "RET" #'haz-status-visit-hole
   "q" #'quit-window)
@@ -112,6 +125,7 @@ Every run replays them; a refusal never enters this list.")
     (with-current-buffer (get-buffer-create (haz-status--buffer-name file))
       (haz-status-mode)
       (setq haz-status--file file)
+      (haz-status--load-sidecar)
       (haz-status-refresh)
       (pop-to-buffer (current-buffer)))))
 
@@ -128,7 +142,8 @@ checks the replay and the step's fate instead of simply rendering."
   (unless haz-status--file (user-error "No Hazel file is attached to this buffer"))
   (when (process-live-p haz-status--process)
     (delete-process haz-status--process))
-  (setq haz-status--refusal nil)
+  (setq haz-status--refusal nil
+        haz-status--replay-broken nil)
   (let ((inhibit-read-only t))
     (erase-buffer)
     (insert "Waiting for Hazel…\n"))
@@ -263,6 +278,7 @@ rather than rendering the refusal row as if it were a program."
         (shown (seq-find (lambda (row) (plist-member row :program))
                          (reverse rows))))
     (when refused
+      (setq haz-status--replay-broken t)
       (setq haz-status--refusal
             (cons (format "%s" (plist-get refused :code))
                   (format "a stored fill no longer applies (%s); k discards them"
@@ -361,6 +377,81 @@ shown in the buffer and changes nothing."
   (when (yes-or-no-p "Discard the accepted operations and re-read the file? ")
     (setq haz-status--accepted-ops nil)
     (haz-status-refresh)))
+
+(defun haz-status--sidecar (file)
+  "Return the tentative-fills file for FILE."
+  (concat file ".ndjson"))
+
+(defun haz-status--load-sidecar ()
+  "Load tentatively saved fills for this buffer's file, if still valid.
+The first line records the SHA-1 of the file the fills were accepted
+against; if the file has changed since, the fills are not loaded."
+  (let ((sidecar (haz-status--sidecar haz-status--file)))
+    (when (file-readable-p sidecar)
+      (let* ((lines (split-string (with-temp-buffer
+                                    (insert-file-contents sidecar)
+                                    (buffer-string))
+                                  "\n" t))
+             (meta (ignore-errors
+                     (json-parse-string (car lines) :object-type 'plist))))
+        (if (equal (plist-get meta :file_sha1)
+                   (haz-status--file-sha1 haz-status--file))
+            (setq haz-status--accepted-ops (cdr lines))
+          (message "Not loading %s: %s has changed since those fills"
+                   (file-name-nondirectory sidecar)
+                   (file-name-nondirectory haz-status--file)))))))
+
+(defun haz-status-write ()
+  "Write the accepted fills, to the file or beside it.
+See `haz-status-write-target'.  Refused when there is nothing to write,
+when the file changed since the observation, or when the last run could
+not replay every accepted fill."
+  (interactive)
+  (cond
+   ((null haz-status--accepted-ops)
+    (user-error "No accepted fills to write"))
+   ((process-live-p haz-status--process)
+    (user-error "Hazel is still running; wait for it"))
+   (haz-status--replay-broken
+    (user-error "Not every accepted fill applies to the file; k discards them"))
+   ((haz-status--file-changed-p)
+    (user-error "%s changed since this observation; g refreshes"
+                (file-name-nondirectory haz-status--file))))
+  (let ((file haz-status--file))
+    (pcase haz-status-write-target
+      ('ops
+       ;; Read the buffer-local fills here: inside `with-temp-file' they
+       ;; would be the temp buffer's (nil).
+       (let ((ops haz-status--accepted-ops))
+         (with-temp-file (haz-status--sidecar file)
+           (insert (json-serialize
+                    (list :haz "accepted-fills"
+                          :file_sha1 (haz-status--file-sha1 file)))
+                   "\n")
+           (dolist (op ops) (insert op "\n"))))
+       (message "Saved %d fill(s) beside %s; the file is unchanged"
+                (length haz-status--accepted-ops)
+                (file-name-nondirectory file)))
+      (_
+       (let ((program (plist-get haz-status--row :program))
+             (final-newline (with-temp-buffer
+                              (insert-file-contents file)
+                              (and (> (buffer-size) 0)
+                                   (eq (char-before (point-max)) ?\n)))))
+         (unless (stringp program)
+           (user-error "No program on screen to write"))
+         (let ((coding-system-for-write 'utf-8-unix))
+           (with-temp-file file
+             (insert program (if final-newline "\n" "")))))
+       (when (file-exists-p (haz-status--sidecar file))
+         (delete-file (haz-status--sidecar file)))
+       (setq haz-status--accepted-ops nil)
+       (let ((visiting (find-buffer-visiting file)))
+         (when (and visiting (not (buffer-modified-p visiting)))
+           (with-current-buffer visiting
+             (revert-buffer :ignore-auto :noconfirm :preserve-modes))))
+       (message "Wrote Hazel's program to %s" (file-name-nondirectory file))
+       (haz-status-refresh)))))
 
 (defun haz-status-show-session ()
   "Show the raw NDJSON request and response of the last run, read-only."

@@ -27,11 +27,20 @@ section per hole with its sort, line:column, expected type and scope. Inside
 the status buffer: `g` refreshes, `TAB` toggles a section, `RET` on a hole
 visits the source at that line and column, `f` on a hole prompts for code and
 fills it through Hazel (the accepted observation is shown; a refusal is shown
-and changes nothing; the file is never written), `k` discards the accepted
-operations after confirmation, `$` shows the raw NDJSON request
-and response, `q` quits. The CLI command and directory are customizable via
-`haz-hazel-command` and `haz-hazel-directory`. The status buffer never edits
-the program.
+and changes nothing), `w` writes the accepted fills, `k` discards them after
+confirmation, `$` shows the raw NDJSON request and response, `q` quits. The
+CLI command and directory are customizable via `haz-hazel-command` and
+`haz-hazel-directory`.
+
+Accepted fills stay in the status buffer until you write them, like staged
+changes in magit. By default `w` writes Hazel's program to the `.hz` file
+(Hazel keeps your comments and layout) and refreshes from it. Set
+`haz-status-write-target` to `ops` for a tentative mode: the `.hz` file is
+left alone and the fills are saved beside it as `FILE.hz.ndjson`, which the
+next `M-x haz-status` on that file replays, unless the file has changed
+since. `w` and `f` are refused when the file changed after the observation on
+screen (`g` refreshes), because a hole's ordinal belongs to the observation
+it was read from.
 
 Library functions for derived modes: `haz-insert-projection`,
 `haz-insert-source`, `haz-clear-projection`, `haz-read-rows` (NDJSON replies

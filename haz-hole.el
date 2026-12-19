@@ -111,7 +111,7 @@ next render lands; no accept-process-output loop, so Emacs never blocks."
          ;; hole positions no longer describe Hazel's program.
          (haz-status--accepted-ops
           (message "%d accepted fill(s) are in the status buffer; \
-fill from there, or k to discard them"
+fill from there, w writes them, k discards them"
                    (length haz-status--accepted-ops)))
          ((and haz-status--row (not (haz-status--file-changed-p)))
           (funcall hook-fn))
