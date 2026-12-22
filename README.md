@@ -7,6 +7,32 @@ Hazel is a live functional language with typed holes, edited structurally.
 ("projections"). Hazel remains the authority on edit validity, types, holes and
 evaluation; Emacs shows and navigates what Hazel printed.
 
+## Hazel with the headless session
+
+haz.el talks to Hazel through `headless-session`, a CLI command that drives
+Hazel's structural editor over NDJSON. It is not in mainline Hazel yet: it is
+proposed upstream in [hazelgrove/hazel#3325](https://github.com/hazelgrove/hazel/pull/3325).
+Until that is merged, use our fork, branch `headless-session-holes` (the PR
+plus the hole listing and `fill_hole` that `haz-status` and the 🍔 hole menu
+use):
+
+    git clone -b headless-session-holes https://github.com/tothedarktowercame/hazel.git
+    cd hazel
+    # OCaml 5.4.1 and the locked dependencies, as in Hazel's INSTALL.md:
+    opam switch create hazel ocaml-base-compiler.5.4.1
+    eval "$(opam env --switch=hazel --set-switch)"
+    make deps
+    dune build ./src/CLI/cli.bc.js
+
+Then point haz.el at the checkout:
+
+    (setq haz-hazel-command '("/path/to/hazel/hazel" "--built")
+          haz-hazel-directory "/path/to/hazel/")
+
+Viewing `.hz` files, highlighting, hole navigation and tuning menus work
+without Hazel; `haz-status`, filling holes, Reazon queries (which read an
+observation) and `haz-tutorial` checks need it.
+
 ## Status
 
 0.1.0, read-only. Visiting a `.hz` file gives highlighting and a read-only
